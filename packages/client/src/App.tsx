@@ -1,82 +1,127 @@
 import { useState } from 'react';
 import { Application } from '@pixi/react';
-import type { Card as CardData } from '@durak/shared';
 import './pixi/setup';
-import { Card, CARD_WIDTH } from './pixi/Card';
+import { useLocalGame } from './game/useLocalGame';
+import {
+  CANVAS_HEIGHT,
+  CANVAS_WIDTH,
+  DISCARD_X,
+  DISCARD_Y,
+  HAND_AREA_X,
+  HAND_Y,
+  OPPONENT_HAND_AREA_X,
+  OPPONENT_HAND_Y,
+  TABLE_AREA_X,
+  TABLE_Y,
+  TALON_X,
+  TALON_Y,
+} from './game/layout';
+import { Hand } from './pixi/Hand';
+import { OpponentHand } from './pixi/OpponentHand';
+import { Table } from './pixi/Table';
+import { Talon } from './pixi/Talon';
+import { Discard } from './pixi/Discard';
 
-interface Sample {
-  readonly card?: CardData;
-  readonly label: string;
-}
-
-const SAMPLES: readonly Sample[] = [
-  { card: { rank: 'A', suit: 'spades' }, label: 'A♠' },
-  { card: { rank: 'K', suit: 'hearts' }, label: 'K♥' },
-  { card: { rank: 'Q', suit: 'diamonds' }, label: 'Q♦' },
-  { card: { rank: '10', suit: 'clubs' }, label: '10♣' },
-  { label: 'back' },
-];
+const PLAYER_IDS = ['human', 'bot'] as const;
+const LOCAL_PLAYER_ID = 'human';
 
 export function App() {
+  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1_000_000));
+  const game = useLocalGame({
+    playerIds: PLAYER_IDS,
+    localPlayerId: LOCAL_PLAYER_ID,
+    seed,
+  });
   const [hovered, setHovered] = useState<number | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
 
-  const stageWidth = 20 + SAMPLES.length * (CARD_WIDTH + 20);
-  const stageHeight = 220;
+  const opponent = game.view.opponents[0];
+  const opponentCardCount = opponent?.cardCount ?? 0;
+
+  const isMyAttack = !game.outcome.ended && game.state.attackerId === LOCAL_PLAYER_ID;
+  const isMyDefense = !game.outcome.ended && game.state.defenderId === LOCAL_PLAYER_ID;
+  const phase = game.outcome.ended
+    ? 'ended'
+    : isMyAttack
+      ? 'attack'
+      : isMyDefense
+        ? 'defend'
+        : 'wait';
 
   return (
     <main
       style={{
         fontFamily: 'system-ui, sans-serif',
-        padding: '1.5rem',
-        color: '#ddd',
         background: '#0e0e14',
+        color: '#ddd',
         minHeight: '100vh',
+        padding: '1rem',
       }}
     >
-      <h1 style={{ margin: 0, fontSize: 22 }}>durak</h1>
-      <p style={{ color: '#888', fontSize: 13, marginTop: 4 }}>
-        m2/1: card primitives. hover or click to test states.
-      </p>
+      <div style={{ maxWidth: CANVAS_WIDTH, margin: '0 auto' }}>
+        <header
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'baseline',
+            marginBottom: 12,
+          }}
+        >
+          <div>
+            <h1 style={{ margin: 0, fontSize: 22 }}>durak</h1>
+            <p style={{ color: '#888', fontSize: 13, marginTop: 4, marginBottom: 0 }}>
+              you vs random-bot · trump: {game.view.trump} · phase: {phase}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const next = Math.floor(Math.random() * 1_000_000);
+              setSeed(next);
+              setSelected(null);
+              setHovered(null);
+              game.reset(next);
+            }}
+            style={{
+              padding: '0.4rem 0.9rem',
+              background: '#2a2a40',
+              color: '#ddd',
+              border: '1px solid #404060',
+              borderRadius: 4,
+              cursor: 'pointer',
+              fontSize: 13,
+            }}
+          >
+            new game
+          </button>
+        </header>
 
-      <div style={{ marginTop: 24 }}>
-        <Application width={stageWidth} height={stageHeight} background={0x16161e} antialias>
-          {SAMPLES.map((s, i) => (
-            <Card
-              key={i}
-              card={s.card}
-              x={20 + i * (CARD_WIDTH + 20)}
-              y={70}
-              hover={hovered === i}
-              selected={selected === i}
-              onPointerEnter={() => {
-                setHovered(i);
-              }}
-              onPointerLeave={() => {
-                setHovered((h) => (h === i ? null : h));
-              }}
-              onClick={() => {
-                setSelected((s2) => (s2 === i ? null : i));
-              }}
-            />
-          ))}
+        <Application width={CANVAS_WIDTH} height={CANVAS_HEIGHT} background={0x16161e} antialias>
+          <OpponentHand
+            cardCount={opponentCardCount}
+            x={OPPONENT_HAND_AREA_X}
+            y={OPPONENT_HAND_Y}
+          />
+          <Talon
+            count={game.view.talonSize}
+            trumpCard={game.view.trumpCard}
+            x={TALON_X}
+            y={TALON_Y}
+          />
+          <Discard count={game.view.discardSize} x={DISCARD_X} y={DISCARD_Y} />
+          <Table slots={game.view.table} x={TABLE_AREA_X} y={TABLE_Y} />
+          <Hand
+            cards={game.view.hand}
+            x={HAND_AREA_X}
+            y={HAND_Y}
+            {...(selected !== null && { selectedIndex: selected })}
+            {...(hovered !== null && { hoveredIndex: hovered })}
+            onCardClick={(i) => {
+              setSelected((s) => (s === i ? null : i));
+            }}
+            onCardHover={setHovered}
+          />
         </Application>
-
-        <div style={{ marginTop: 12, fontSize: 13, color: '#888' }}>
-          {SAMPLES.map((s, i) => (
-            <span
-              key={i}
-              style={{
-                display: 'inline-block',
-                width: CARD_WIDTH + 20,
-                textAlign: 'center',
-                paddingLeft: i === 0 ? 20 : 0,
-              }}
-            >
-              {s.label}
-            </span>
-          ))}
-        </div>
       </div>
     </main>
   );
