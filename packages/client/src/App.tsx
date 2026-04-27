@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useExtend } from '@pixi/react';
 import { Container, Graphics, Text } from 'pixi.js';
 import { AuthProvider } from './auth/AuthProvider';
@@ -10,7 +10,6 @@ import { NetworkedGameScreen } from './screens/NetworkedGameScreen';
 
 type Route =
   | { readonly type: 'menu' }
-  | { readonly type: 'auth' }
   | { readonly type: 'practice' }
   | { readonly type: 'networked'; readonly matchId: string };
 
@@ -21,19 +20,13 @@ function Routed() {
     setRoute({ type: 'menu' });
   };
 
-  // Auto-redirect from auth screen once signed in.
-  useEffect(() => {
-    if (route.type === 'auth' && auth.status === 'authenticated') {
-      setRoute({ type: 'menu' });
-    }
-  }, [auth.status, route.type]);
+  if (auth.status === 'loading') {
+    return <LoadingScreen />;
+  }
 
-  // Block networked routes for anonymous users.
-  useEffect(() => {
-    if (route.type === 'networked' && auth.status === 'anonymous') {
-      setRoute({ type: 'auth' });
-    }
-  }, [auth.status, route.type]);
+  if (auth.status === 'anonymous') {
+    return <AuthFlow />;
+  }
 
   switch (route.type) {
     case 'menu':
@@ -43,32 +36,37 @@ function Routed() {
             setRoute({ type: 'practice' });
           }}
           onHost={(code) => {
-            if (auth.status !== 'authenticated') {
-              setRoute({ type: 'auth' });
-              return;
-            }
             setRoute({ type: 'networked', matchId: code });
           }}
           onJoin={(code) => {
-            if (auth.status !== 'authenticated') {
-              setRoute({ type: 'auth' });
-              return;
-            }
             setRoute({ type: 'networked', matchId: code });
-          }}
-          onSignIn={() => {
-            setRoute({ type: 'auth' });
           }}
         />
       );
-    case 'auth':
-      return <AuthFlow onCancel={goMenu} />;
     case 'practice':
       return <PracticeScreen onExit={goMenu} />;
     case 'networked':
       return <NetworkedGameScreen matchId={route.matchId} onExit={goMenu} />;
   }
 }
+
+function LoadingScreen() {
+  return (
+    <div style={loadingStyle}>
+      <div style={{ color: '#888', fontSize: 14 }}>loading…</div>
+    </div>
+  );
+}
+
+const loadingStyle: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  background: '#0e0e14',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  fontFamily: 'system-ui, sans-serif',
+};
 
 export function App() {
   useExtend({ Container, Graphics, Text });

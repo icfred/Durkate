@@ -18,7 +18,8 @@ type Step =
   | { kind: 'forgot' };
 
 interface AuthFlowProps {
-  readonly onCancel: () => void;
+  /** When omitted, the entry panel hides its 'back' button (no fallback route). */
+  readonly onCancel?: () => void;
 }
 
 const humanizeAuthError = (err: unknown): string => {
@@ -153,7 +154,12 @@ export function AuthFlow({ onCancel }: AuthFlowProps) {
     <div style={pageStyle}>
       <div style={panelStyle}>
         {step.kind === 'enter' && (
-          <EnterPanel busy={busy} error={error} onSubmit={submitUsername} onBack={onCancel} />
+          <EnterPanel
+            busy={busy}
+            error={error}
+            onSubmit={submitUsername}
+            {...(onCancel && { onBack: onCancel })}
+          />
         )}
         {step.kind === 'login' && (
           <LoginPanel
@@ -213,7 +219,7 @@ function EnterPanel({
   error,
   onSubmit,
   onBack,
-}: PanelCommon & { onSubmit: (raw: string) => Promise<void> | void; onBack: () => void }) {
+}: PanelCommon & { onSubmit: (raw: string) => Promise<void> | void; onBack?: () => void }) {
   const [val, setVal] = useState('');
   const submit = () => {
     void onSubmit(val);
@@ -241,9 +247,11 @@ function EnterPanel({
         style={inputStyle}
       />
       <ActionRow>
-        <button type="button" onClick={onBack} style={linkBtn}>
-          back
-        </button>
+        {onBack && (
+          <button type="button" onClick={onBack} style={linkBtn}>
+            back
+          </button>
+        )}
         <button type="button" onClick={submit} disabled={busy} style={primaryBtn}>
           {busy ? '…' : 'join'}
         </button>

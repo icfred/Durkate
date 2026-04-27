@@ -1,6 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { signOut } from 'firebase/auth';
-import { useAuth } from '../auth/useAuth';
 import { useUserProfile } from '../auth/useUserProfile';
 import { getFirebaseAuth } from '../auth/firebase';
 
@@ -32,11 +31,9 @@ interface MenuScreenProps {
   readonly onPractice: () => void;
   readonly onHost: (code: string) => void;
   readonly onJoin: (code: string) => void;
-  readonly onSignIn: () => void;
 }
 
-export function MenuScreen({ onPractice, onHost, onJoin, onSignIn }: MenuScreenProps) {
-  const auth = useAuth();
+export function MenuScreen({ onPractice, onHost, onJoin }: MenuScreenProps) {
   const { profile, updateDisplayName } = useUserProfile();
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
@@ -79,59 +76,52 @@ export function MenuScreen({ onPractice, onHost, onJoin, onSignIn }: MenuScreenP
         <p style={taglineStyle}>fast, snappy, online.</p>
 
         <div style={authRowStyle}>
-          {auth.status === 'authenticated' && auth.user ? (
-            <>
-              {editingName ? (
-                <input
-                  type="text"
-                  value={nameDraft}
-                  onChange={(e) => {
-                    setNameDraft(e.target.value);
-                  }}
-                  onBlur={() => {
-                    void updateDisplayName(nameDraft);
-                    setEditingName(false);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      void updateDisplayName(nameDraft);
-                      setEditingName(false);
-                    } else if (e.key === 'Escape') {
-                      setEditingName(false);
-                    }
-                  }}
-                  autoFocus
-                  maxLength={32}
-                  style={nameInputStyle}
-                />
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNameDraft(profile?.displayName ?? '');
-                    setEditingName(true);
-                  }}
-                  style={nameButtonStyle}
-                  title="click to edit display name"
-                >
-                  {profile?.displayName ?? auth.user.email ?? '…'}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  void signOut(getFirebaseAuth());
-                }}
-                style={signLinkStyle}
-              >
-                sign out
-              </button>
-            </>
+          {editingName ? (
+            <input
+              type="text"
+              value={nameDraft}
+              onChange={(e) => {
+                setNameDraft(e.target.value);
+              }}
+              onBlur={() => {
+                void updateDisplayName(nameDraft);
+                setEditingName(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  void updateDisplayName(nameDraft);
+                  setEditingName(false);
+                } else if (e.key === 'Escape') {
+                  setEditingName(false);
+                }
+              }}
+              autoFocus
+              maxLength={20}
+              style={nameInputStyle}
+            />
           ) : (
-            <button type="button" onClick={onSignIn} style={signLinkStyle}>
-              sign in / create account
+            <button
+              type="button"
+              onClick={() => {
+                setNameDraft(profile?.displayName ?? '');
+                setEditingName(true);
+              }}
+              style={nameButtonStyle}
+              title="click to edit display name"
+            >
+              {profile?.displayName ?? '…'}
+              {profile?.isGuest && <span style={guestTagStyle}> (guest)</span>}
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              void signOut(getFirebaseAuth());
+            }}
+            style={signLinkStyle}
+          >
+            sign out
+          </button>
         </div>
 
         <button type="button" onClick={onPractice} style={primaryBtn}>
@@ -357,6 +347,13 @@ const nameButtonStyle: CSSProperties = {
   fontSize: 13,
   padding: '2px 6px',
   borderRadius: 3,
+};
+
+const guestTagStyle: CSSProperties = {
+  marginLeft: 6,
+  fontSize: 11,
+  color: '#666',
+  fontStyle: 'italic',
 };
 
 const nameInputStyle: CSSProperties = {
