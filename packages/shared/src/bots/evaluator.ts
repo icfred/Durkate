@@ -34,12 +34,18 @@ export const collectTableCards = (table: readonly TableSlot[]): Card[] => {
  *  - take: penalty proportional to total card value taken plus a flat aversion.
  *  - pass: small positive (free action that often advances the round).
  */
+const THROW_IN_DUMP_THRESHOLD = 15;
+
 export const scoreMove = (state: GameState, move: Move): number => {
   const trump = state.trump;
   switch (move.type) {
     case 'attack':
-    case 'throw-in':
+      // On the initial attack, bot must play *something*. Cheapest = best.
       return -scoreCard(move.card, trump);
+    case 'throw-in':
+      // Throwing in cheap cards is good (off-loads junk, pressures defender);
+      // throwing in expensive cards is bad. Cross-over at THROW_IN_DUMP_THRESHOLD.
+      return THROW_IN_DUMP_THRESHOLD - scoreCard(move.card, trump);
     case 'defend': {
       // Spending a card now avoids taking the table later. Credit = total table value.
       const tableCredit = collectTableCards(state.table).reduce(
@@ -55,7 +61,8 @@ export const scoreMove = (state: GameState, move: Move): number => {
       return -taken - 50;
     }
     case 'pass':
-      return 5;
+      // Neutral: ends the round when no good throw-in is available.
+      return 0;
   }
 };
 

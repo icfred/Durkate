@@ -5,7 +5,7 @@ import { getLegalMoves } from './moves';
 import type { Move } from './moves';
 import type { GameState, PlayerId } from './state';
 
-const SAFETY_LIMIT = 5000;
+const SAFETY_LIMIT = 20000;
 
 /**
  * Drive a game to completion by picking a uniformly random legal move from a uniformly
