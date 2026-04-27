@@ -25,6 +25,8 @@ export interface GameState {
   readonly defenderId: PlayerId;
   /** Players who have gone out, in elimination order. */
   readonly outOrder: readonly PlayerId[];
+  /** Non-defenders who've signalled "pass" this round; cleared at round end. */
+  readonly passedPlayers: readonly PlayerId[];
 }
 
 export interface OpponentView {
@@ -44,6 +46,7 @@ export interface PlayerView {
   readonly table: readonly TableSlot[];
   readonly attackerId: PlayerId;
   readonly defenderId: PlayerId;
+  readonly passedPlayers: readonly PlayerId[];
 }
 
 export const viewFor = (state: GameState, playerId: PlayerId): PlayerView => {
@@ -67,5 +70,6 @@ export const viewFor = (state: GameState, playerId: PlayerId): PlayerView => {
     table: state.table,
     attackerId: state.attackerId,
     defenderId: state.defenderId,
+    passedPlayers: state.passedPlayers,
   };
 };

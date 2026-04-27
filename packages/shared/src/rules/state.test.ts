@@ -19,6 +19,7 @@ const stub = (overrides: Partial<GameState> = {}): GameState => ({
   attackerId: 'p1',
   defenderId: 'p2',
   outOrder: ['p3'],
+  passedPlayers: [],
   ...overrides,
 });
 

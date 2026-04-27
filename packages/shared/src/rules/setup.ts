@@ -98,5 +98,6 @@ export const createGame = ({ playerIds, seed }: CreateGameOptions): GameState =>
     attackerId,
     defenderId,
     outOrder: [],
+    passedPlayers: [],
   };
 };
