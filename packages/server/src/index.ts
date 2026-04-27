@@ -1,4 +1,6 @@
 import { PROJECT_NAME } from '@durak/shared';
+import { handleAwardMatch, handleDailyTopup, type EconomyEnv } from './economy/endpoints';
+import { parseServiceAccount } from './firestore/serviceAccount';
 
 export { MatchRoom } from './match-room';
 export { LobbyRegistry } from './lobby-registry';
@@ -6,14 +8,26 @@ export { LobbyRegistry } from './lobby-registry';
 interface Env {
   readonly MATCH_ROOM: DurableObjectNamespace;
   readonly LOBBY_REGISTRY: DurableObjectNamespace;
+  readonly SERVICE_ACCOUNT_JSON?: string;
+  readonly FIREBASE_PROJECT_ID?: string;
 }
 
 const MATCH_PATH = /^\/match\/([A-Za-z0-9]+)\/ws$/;
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+};
+
+const economyEnv = (env: Env): EconomyEnv | null => {
+  if (!env.SERVICE_ACCOUNT_JSON || !env.FIREBASE_PROJECT_ID) return null;
+  try {
+    const sa = parseServiceAccount(env.SERVICE_ACCOUNT_JSON);
+    return { serviceAccount: sa, projectId: env.FIREBASE_PROJECT_ID };
+  } catch {
+    return null;
+  }
 };
 
 export default {
@@ -37,6 +51,18 @@ export default {
         status: resp.status,
         headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
       });
+    }
+
+    if (url.pathname === '/me/award-match' || url.pathname === '/me/daily-topup') {
+      if (request.method !== 'POST') {
+        return new Response('method not allowed', { status: 405, headers: CORS_HEADERS });
+      }
+      const econ = economyEnv(env);
+      if (!econ) {
+        return new Response('economy not configured', { status: 503, headers: CORS_HEADERS });
+      }
+      const handler = url.pathname === '/me/award-match' ? handleAwardMatch : handleDailyTopup;
+      return handler(request, econ, CORS_HEADERS);
     }
 
     const match = MATCH_PATH.exec(url.pathname);

@@ -25,6 +25,12 @@ interface FirestoreDoc {
   readonly updateTime?: string;
 }
 
+export interface DocSnapshot {
+  readonly fields: Record<string, FirestoreValue>;
+  /** Server timestamp; pass back as a precondition for safe read-modify-write. */
+  readonly updateTime: string | null;
+}
+
 const encodeField = (v: FirestoreValue): FirestoreFieldValue => {
   if (typeof v === 'string') return { stringValue: v };
   if (typeof v === 'number') {
@@ -50,6 +56,14 @@ export const getDoc = async (
   sa: ServiceAccount,
   path: string,
 ): Promise<Record<string, FirestoreValue> | null> => {
+  const snap = await getDocSnapshot(sa, path);
+  return snap ? snap.fields : null;
+};
+
+export const getDocSnapshot = async (
+  sa: ServiceAccount,
+  path: string,
+): Promise<DocSnapshot | null> => {
   const token = await getAccessToken(sa);
   const res = await fetch(docPath(sa, path), {
     headers: { Authorization: `Bearer ${token}` },
@@ -59,12 +73,12 @@ export const getDoc = async (
     throw new Error(`firestore get ${path} failed: ${res.status.toString()}`);
   }
   const doc: FirestoreDoc = await res.json();
-  const out: Record<string, FirestoreValue> = {};
+  const fields: Record<string, FirestoreValue> = {};
   for (const [k, v] of Object.entries(doc.fields ?? {})) {
     const decoded = decodeField(v);
-    if (decoded !== undefined) out[k] = decoded;
+    if (decoded !== undefined) fields[k] = decoded;
   }
-  return out;
+  return { fields, updateTime: doc.updateTime ?? null };
 };
 
 /**
@@ -94,5 +108,100 @@ export const patchDoc = async (
   if (!res.ok) {
     const text = await res.text();
     throw new Error(`firestore patch ${path} failed: ${res.status.toString()} ${text}`);
+  }
+};
+
+/**
+ * Thrown when a `commitWrite` call's `updateTime` precondition is rejected
+ * because the document was modified between read and write. Caller can retry.
+ */
+export class PreconditionFailed extends Error {
+  constructor(path: string) {
+    super(`firestore precondition failed for ${path}`);
+    this.name = 'PreconditionFailed';
+  }
+}
+
+export interface CommitOpts {
+  /** Integer fields to atomically increment. */
+  readonly increments?: Record<string, number>;
+  /** Fields to set/overwrite. */
+  readonly set?: Record<string, FirestoreValue>;
+  /** If supplied, the write is rejected unless the doc's `updateTime` matches. */
+  readonly ifUpdateTime?: string | null;
+}
+
+/**
+ * Atomic write that combines field-set + increment in a single Firestore
+ * commit. Use this for per-user balance changes — increments are server-side
+ * atomic so there's no read-modify-write race. `ifUpdateTime` adds optimistic
+ * concurrency on top, throwing `PreconditionFailed` on a stale write.
+ */
+export const commitWrite = async (
+  sa: ServiceAccount,
+  path: string,
+  opts: CommitOpts,
+): Promise<void> => {
+  const { increments = {}, set = {}, ifUpdateTime } = opts;
+  const token = await getAccessToken(sa);
+  const docName = `projects/${sa.project_id}/databases/(default)/documents/${path}`;
+
+  const writes: unknown[] = [];
+
+  const setNames = Object.keys(set);
+  if (setNames.length > 0) {
+    const update: { name: string; fields: Record<string, FirestoreFieldValue> } = {
+      name: docName,
+      fields: Object.fromEntries(setNames.map((k) => [k, encodeField(set[k]!)])),
+    };
+    const write: Record<string, unknown> = {
+      update,
+      updateMask: { fieldPaths: setNames },
+    };
+    if (ifUpdateTime !== undefined) {
+      write.currentDocument = ifUpdateTime
+        ? { updateTime: ifUpdateTime }
+        : { exists: false };
+    }
+    writes.push(write);
+  }
+
+  const incNames = Object.keys(increments);
+  if (incNames.length > 0) {
+    const transform = {
+      document: docName,
+      fieldTransforms: incNames.map((k) => ({
+        fieldPath: k,
+        increment: { integerValue: String(increments[k]!) },
+      })),
+    };
+    const write: Record<string, unknown> = { transform };
+    // Precondition is attached only to the first write to avoid double-checking.
+    if (writes.length === 0 && ifUpdateTime !== undefined) {
+      write.currentDocument = ifUpdateTime
+        ? { updateTime: ifUpdateTime }
+        : { exists: false };
+    }
+    writes.push(write);
+  }
+
+  if (writes.length === 0) return;
+
+  const url = `${FIRESTORE_BASE}/${sa.project_id}/databases/(default)/documents:commit`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ writes }),
+  });
+  if (res.status === 400 || res.status === 412) {
+    const text = await res.text();
+    if (text.includes('FAILED_PRECONDITION') || res.status === 412) {
+      throw new PreconditionFailed(path);
+    }
+    throw new Error(`firestore commit ${path} failed: ${res.status.toString()} ${text}`);
+  }
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`firestore commit ${path} failed: ${res.status.toString()} ${text}`);
   }
 };

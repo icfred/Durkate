@@ -28,6 +28,7 @@ coverage/
 # Cloudflare / Firebase local
 .wrangler/
 .firebase/
+.dev.vars
 firebase-debug.log
 *-firebase-adminsdk-*.json
 service-account*.json

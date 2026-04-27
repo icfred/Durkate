@@ -16,9 +16,20 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // User profile: read/write own only.
+    // User profile:
+    // - Read own.
+    // - Create own (initial profile seeded on signup, including coins/xp = 0).
+    // - Update own, but the economy fields (coins, xp, lastTopUpAt) are
+    //   server-authoritative. The Worker writes them via the admin SDK
+    //   (service account), which bypasses rules. Clients can update
+    //   displayName / username / email but can't grant themselves currency.
     match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, create: if request.auth != null && request.auth.uid == userId;
+      allow update: if request.auth != null
+        && request.auth.uid == userId
+        && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['coins', 'xp', 'lastTopUpAt']);
+      allow delete: if false;
     }
 
     // Per-mode ratings:

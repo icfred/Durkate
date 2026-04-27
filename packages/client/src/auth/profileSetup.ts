@@ -1,5 +1,5 @@
 import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { ACTIVE_MODES, INITIAL_RATING } from '@durak/shared';
+import { ACTIVE_MODES, INITIAL_ECONOMY, INITIAL_RATING } from '@durak/shared';
 import { getFirebaseDb } from './firebase';
 import { normalizeUsername } from './usernames';
 
@@ -38,6 +38,9 @@ export const createUserProfile = async ({
     username: lower,
     email: email ?? null,
     isGuest,
+    coins: INITIAL_ECONOMY.coins,
+    xp: INITIAL_ECONOMY.xp,
+    lastTopUpAt: INITIAL_ECONOMY.lastTopUpAt,
     createdAt: serverTimestamp(),
   });
 
