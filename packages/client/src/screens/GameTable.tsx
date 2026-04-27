@@ -194,7 +194,7 @@ export function GameTable({
       <div
         style={{
           ...stageStyle,
-          transform: `translate(-50%, -50%) scale(${stageScale.toString()})`,
+          transform: `scale(${stageScale.toString()})`,
         }}
       >
         <div style={feltStyle} />
@@ -325,15 +325,18 @@ const tableWrapperStyle = {
   inset: 0,
   overflow: 'hidden' as const,
   background: 'var(--bureau-100)',
+  display: 'flex' as const,
+  alignItems: 'center' as const,
+  justifyContent: 'center' as const,
 };
 
 const stageStyle = {
-  position: 'absolute' as const,
-  top: '50%',
-  left: '50%',
+  position: 'relative' as const,
+  flex: '0 0 auto' as const,
   width: STAGE_WIDTH,
   height: STAGE_HEIGHT,
-  transformOrigin: '0 0',
+  // transformOrigin defaults to 'center center'; scale around the middle so
+  // flexbox centers the visual without us doing any translate math.
   // `transform` is applied inline (depends on the live stage scale).
   overflow: 'hidden' as const,
   background: 'var(--bureau-100)',
