@@ -121,13 +121,9 @@ export function App() {
   return (
     <div
       style={{
-        background: '#0e0e14',
-        color: '#ddd',
-        width: '100vw',
-        height: '100vh',
-        margin: 0,
+        position: 'absolute',
+        inset: 0,
         overflow: 'hidden',
-        position: 'relative',
       }}
     >
       <Application
