@@ -24,6 +24,7 @@ export interface ClockSnapshot {
 export interface UseNetworkedGameOptions {
   readonly matchId: string;
   readonly localPlayerId: PlayerId;
+  readonly displayName: string;
   readonly workerBaseUrl: string;
   readonly sessionToken?: string;
 }
@@ -40,6 +41,7 @@ export interface UseNetworkedGameResult {
   readonly isResolving: boolean;
   readonly clock: ClockSnapshot | null;
   readonly peerDisconnect: PeerDisconnect | null;
+  readonly displayNames: Readonly<Record<PlayerId, string>>;
   readonly dispatch: (move: Move) => void;
   readonly connectionStatus: ConnectionStatus;
   readonly lastError: string | null;
@@ -86,6 +88,7 @@ const generateSessionToken = (): string => {
 export const useNetworkedGame = ({
   matchId,
   localPlayerId,
+  displayName,
   workerBaseUrl,
   sessionToken,
 }: UseNetworkedGameOptions): UseNetworkedGameResult => {
@@ -94,6 +97,7 @@ export const useNetworkedGame = ({
   const [isResolving, setIsResolving] = useState(false);
   const [clock, setClock] = useState<ClockSnapshot | null>(null);
   const [peerDisconnect, setPeerDisconnect] = useState<PeerDisconnect | null>(null);
+  const [displayNames, setDisplayNames] = useState<Readonly<Record<PlayerId, string>>>({});
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [lastError, setLastError] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
@@ -127,6 +131,7 @@ export const useNetworkedGame = ({
           matchId,
           playerId: localPlayerId,
           sessionToken: tokenRef.current,
+          displayName,
         };
         ws.send(encode(join));
       });
@@ -144,6 +149,7 @@ export const useNetworkedGame = ({
             setView(msg.view);
             setOutcome(msg.outcome);
             setIsResolving(msg.isResolving);
+            setDisplayNames(msg.displayNames);
             break;
           case 'error':
             console.error('server error', msg.code, msg.message);
@@ -193,7 +199,7 @@ export const useNetworkedGame = ({
       wsRef.current?.close();
       wsRef.current = null;
     };
-  }, [matchId, localPlayerId, workerBaseUrl]);
+  }, [matchId, localPlayerId, displayName, workerBaseUrl]);
 
   const state = useMemo(
     () => (view ? synthesizeState(view, localPlayerId) : null),
@@ -207,6 +213,7 @@ export const useNetworkedGame = ({
     isResolving,
     clock,
     peerDisconnect,
+    displayNames,
     dispatch,
     connectionStatus: status,
     lastError,

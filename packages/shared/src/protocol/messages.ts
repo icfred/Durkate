@@ -2,7 +2,7 @@ import type { Move } from '../rules/moves';
 import type { Outcome } from '../rules/end';
 import type { PlayerView, PlayerId } from '../rules/state';
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 export type ServerErrorCode =
   | 'protocol_mismatch'
@@ -19,6 +19,7 @@ export type ClientMessage =
       readonly matchId: string;
       readonly playerId: PlayerId;
       readonly sessionToken: string;
+      readonly displayName: string;
     }
   | { readonly type: 'move'; readonly move: Move }
   | { readonly type: 'ping'; readonly t: number };
@@ -29,6 +30,7 @@ export type ServerMessage =
       readonly view: PlayerView;
       readonly outcome: Outcome;
       readonly isResolving: boolean;
+      readonly displayNames: Readonly<Record<PlayerId, string>>;
     }
   | { readonly type: 'error'; readonly code: ServerErrorCode; readonly message: string }
   | {

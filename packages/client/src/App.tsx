@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useExtend } from '@pixi/react';
 import { Container, Graphics, Text } from 'pixi.js';
-import type { PlayerId } from '@durak/shared';
 import { AuthProvider } from './auth/AuthProvider';
+import { useAuth } from './auth/useAuth';
 import { AuthScreen } from './screens/AuthScreen';
 import { MenuScreen } from './screens/MenuScreen';
 import { PracticeScreen } from './screens/PracticeScreen';
@@ -12,13 +12,28 @@ type Route =
   | { readonly type: 'menu' }
   | { readonly type: 'auth' }
   | { readonly type: 'practice' }
-  | { readonly type: 'networked'; readonly matchId: string; readonly localPlayerId: PlayerId };
+  | { readonly type: 'networked'; readonly matchId: string };
 
 function Routed() {
+  const auth = useAuth();
   const [route, setRoute] = useState<Route>({ type: 'menu' });
   const goMenu = () => {
     setRoute({ type: 'menu' });
   };
+
+  // Auto-redirect from auth screen once signed in.
+  useEffect(() => {
+    if (route.type === 'auth' && auth.status === 'authenticated') {
+      setRoute({ type: 'menu' });
+    }
+  }, [auth.status, route.type]);
+
+  // Block networked routes for anonymous users.
+  useEffect(() => {
+    if (route.type === 'networked' && auth.status === 'anonymous') {
+      setRoute({ type: 'auth' });
+    }
+  }, [auth.status, route.type]);
 
   switch (route.type) {
     case 'menu':
@@ -28,10 +43,18 @@ function Routed() {
             setRoute({ type: 'practice' });
           }}
           onHost={(code) => {
-            setRoute({ type: 'networked', matchId: code, localPlayerId: 'p1' });
+            if (auth.status !== 'authenticated') {
+              setRoute({ type: 'auth' });
+              return;
+            }
+            setRoute({ type: 'networked', matchId: code });
           }}
           onJoin={(code) => {
-            setRoute({ type: 'networked', matchId: code, localPlayerId: 'p2' });
+            if (auth.status !== 'authenticated') {
+              setRoute({ type: 'auth' });
+              return;
+            }
+            setRoute({ type: 'networked', matchId: code });
           }}
           onSignIn={() => {
             setRoute({ type: 'auth' });
@@ -43,13 +66,7 @@ function Routed() {
     case 'practice':
       return <PracticeScreen onExit={goMenu} />;
     case 'networked':
-      return (
-        <NetworkedGameScreen
-          matchId={route.matchId}
-          localPlayerId={route.localPlayerId}
-          onExit={goMenu}
-        />
-      );
+      return <NetworkedGameScreen matchId={route.matchId} onExit={goMenu} />;
   }
 }
 

@@ -30,6 +30,7 @@ const DISCONNECT_FORFEIT_DELAY_MS = 30_000;
 interface PlayerSlot {
   playerId: PlayerId;
   sessionToken: string;
+  displayName: string;
   ws: WebSocket | null;
   disconnectedAt: number | null;
   notifyTimer: ReturnType<typeof setTimeout> | null;
@@ -166,6 +167,7 @@ export class MatchRoom {
       const wasDisconnected = existing.ws === null;
       existing.ws = ws;
       existing.disconnectedAt = null;
+      existing.displayName = msg.displayName;
       this.clearGraceTimers(existing);
       if (wasDisconnected) {
         console.log(`reconnect: ${msg.playerId}`);
@@ -181,6 +183,7 @@ export class MatchRoom {
       this.slots.set(msg.playerId, {
         playerId: msg.playerId,
         sessionToken: msg.sessionToken,
+        displayName: msg.displayName,
         ws,
         disconnectedAt: null,
         notifyTimer: null,
@@ -331,6 +334,10 @@ export class MatchRoom {
   private broadcastState(): void {
     if (!this.gameState) return;
     const outcome = this.effectiveOutcome();
+    const displayNames: Record<PlayerId, string> = {};
+    for (const slot of this.slots.values()) {
+      displayNames[slot.playerId] = slot.displayName;
+    }
     for (const slot of this.slots.values()) {
       if (!slot.ws) continue;
       this.sendTo(slot.ws, {
@@ -338,6 +345,7 @@ export class MatchRoom {
         view: viewFor(this.gameState, slot.playerId),
         outcome,
         isResolving: false,
+        displayNames,
       });
     }
   }

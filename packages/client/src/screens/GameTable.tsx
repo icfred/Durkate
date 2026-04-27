@@ -38,6 +38,7 @@ interface GameTableProps {
   readonly onAction: () => void;
   readonly actionLabel: string;
   readonly clock: ClockSnapshot | null;
+  readonly displayNames: Readonly<Record<PlayerId, string>>;
 }
 
 export function GameTable({
@@ -50,6 +51,7 @@ export function GameTable({
   onAction,
   actionLabel,
   clock,
+  displayNames,
 }: GameTableProps) {
   const sfx = useSfx();
 
@@ -100,6 +102,7 @@ export function GameTable({
   const hints = computeHints(state, localPlayerId);
   const opponent = view.opponents[0];
   const opponentCardCount = opponent?.cardCount ?? 0;
+  const opponentName = opponent ? (displayNames[opponent.id] ?? 'opponent') : 'opponent';
 
   const isMyAttack = !outcome.ended && state.attackerId === localPlayerId;
   const isMyDefense = !outcome.ended && state.defenderId === localPlayerId;
@@ -190,6 +193,13 @@ export function GameTable({
           x={layout.opponentHand.x}
           y={layout.opponentHand.y}
           areaWidth={layout.opponentHand.areaWidth}
+        />
+        <pixiText
+          text={opponentName}
+          x={layout.opponentHand.x + layout.opponentHand.areaWidth / 2}
+          y={layout.opponentHand.y - 16}
+          anchor={0.5}
+          style={{ fontSize: 14, fill: theme.color.textDim }}
         />
 
         <Table

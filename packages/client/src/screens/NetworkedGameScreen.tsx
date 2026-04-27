@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
-import type { PlayerId } from '@durak/shared';
+import { useAuth } from '../auth/useAuth';
+import { useUserProfile } from '../auth/useUserProfile';
 import { useNetworkedGame } from '../game/useNetworkedGame';
 import { GameTable } from './GameTable';
 import { PeerDisconnectOverlay } from '../ui/PeerDisconnectOverlay';
@@ -12,19 +13,62 @@ const WORKER_BASE_URL = (import.meta.env.VITE_WORKER_BASE_URL ?? 'ws://localhost
 
 interface NetworkedGameScreenProps {
   readonly matchId: string;
-  readonly localPlayerId: PlayerId;
   readonly onExit: () => void;
 }
 
-export function NetworkedGameScreen({ matchId, localPlayerId, onExit }: NetworkedGameScreenProps) {
-  const game = useNetworkedGame({ matchId, localPlayerId, workerBaseUrl: WORKER_BASE_URL });
+export function NetworkedGameScreen({ matchId, onExit }: NetworkedGameScreenProps) {
+  const auth = useAuth();
+  const { profile } = useUserProfile();
+
+  if (!auth.user || !profile) {
+    return (
+      <div style={waitingStyle}>
+        <div style={panelStyle}>
+          <div style={{ color: '#aaa' }}>preparing match…</div>
+          <button type="button" onClick={onExit} style={btnStyle}>
+            back to menu
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <NetworkedGameInner
+      matchId={matchId}
+      localPlayerId={auth.user.uid}
+      displayName={profile.displayName}
+      onExit={onExit}
+    />
+  );
+}
+
+interface NetworkedGameInnerProps {
+  readonly matchId: string;
+  readonly localPlayerId: string;
+  readonly displayName: string;
+  readonly onExit: () => void;
+}
+
+function NetworkedGameInner({
+  matchId,
+  localPlayerId,
+  displayName,
+  onExit,
+}: NetworkedGameInnerProps) {
+  const game = useNetworkedGame({
+    matchId,
+    localPlayerId,
+    displayName,
+    workerBaseUrl: WORKER_BASE_URL,
+  });
 
   if (!game.view || !game.state) {
     const message =
       game.connectionStatus === 'connecting'
         ? 'connecting…'
         : game.connectionStatus === 'open'
-          ? `waiting for opponent · code: ${matchId}`
+          ? `waiting for opponent · share the code below`
           : game.connectionStatus === 'closed'
             ? 'connection closed'
             : 'connection error';
@@ -54,6 +98,7 @@ export function NetworkedGameScreen({ matchId, localPlayerId, onExit }: Networke
         localPlayerId={localPlayerId}
         dispatch={game.dispatch}
         clock={game.clock}
+        displayNames={game.displayNames}
         onAction={onExit}
         actionLabel="back to menu"
       />
@@ -86,7 +131,7 @@ const codeStyle: CSSProperties = {
   fontFamily: 'ui-monospace, "SF Mono", Menlo, monospace',
   fontSize: 36,
   letterSpacing: 6,
-  color: theme.color.accentYou.toString(16).padStart(6, '0').replace(/^/, '#'),
+  color: '#' + theme.color.accentYou.toString(16).padStart(6, '0'),
 };
 
 const btnStyle: CSSProperties = {

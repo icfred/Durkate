@@ -34,6 +34,7 @@ export const decodeClientMessage = (raw: string): DecodeResult<ClientMessage> =>
       if (!isString(obj.matchId)) return { ok: false, reason: 'bad_matchId' };
       if (!isString(obj.playerId)) return { ok: false, reason: 'bad_playerId' };
       if (!isString(obj.sessionToken)) return { ok: false, reason: 'bad_sessionToken' };
+      if (!isString(obj.displayName)) return { ok: false, reason: 'bad_displayName' };
       return { ok: true, value: obj as unknown as ClientMessage };
     }
     case 'move': {
@@ -63,6 +64,7 @@ export const decodeServerMessage = (raw: string): DecodeResult<ServerMessage> =>
       if (!isObject(obj.view)) return { ok: false, reason: 'bad_view' };
       if (!isObject(obj.outcome)) return { ok: false, reason: 'bad_outcome' };
       if (!isBoolean(obj.isResolving)) return { ok: false, reason: 'bad_isResolving' };
+      if (!isObject(obj.displayNames)) return { ok: false, reason: 'bad_displayNames' };
       return { ok: true, value: obj as unknown as ServerMessage };
     }
     case 'error': {
