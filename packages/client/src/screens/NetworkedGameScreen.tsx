@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import type { PlayerId } from '@durak/shared';
 import { useNetworkedGame } from '../game/useNetworkedGame';
 import { GameTable } from './GameTable';
+import { PeerDisconnectOverlay } from '../ui/PeerDisconnectOverlay';
 import { theme } from '../theme';
 
 const WORKER_BASE_URL = (import.meta.env.VITE_WORKER_BASE_URL ?? 'ws://localhost:8787').replace(
@@ -44,17 +45,20 @@ export function NetworkedGameScreen({ matchId, localPlayerId, onExit }: Networke
   }
 
   return (
-    <GameTable
-      state={game.state}
-      view={game.view}
-      outcome={game.outcome}
-      isResolving={game.isResolving}
-      localPlayerId={localPlayerId}
-      dispatch={game.dispatch}
-      clock={game.clock}
-      onAction={onExit}
-      actionLabel="back to menu"
-    />
+    <>
+      <GameTable
+        state={game.state}
+        view={game.view}
+        outcome={game.outcome}
+        isResolving={game.isResolving}
+        localPlayerId={localPlayerId}
+        dispatch={game.dispatch}
+        clock={game.clock}
+        onAction={onExit}
+        actionLabel="back to menu"
+      />
+      <PeerDisconnectOverlay peerDisconnect={game.peerDisconnect} />
+    </>
   );
 }
 

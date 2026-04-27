@@ -28,12 +28,18 @@ export interface UseNetworkedGameOptions {
   readonly sessionToken?: string;
 }
 
+export interface PeerDisconnect {
+  readonly playerId: PlayerId;
+  readonly until: number;
+}
+
 export interface UseNetworkedGameResult {
   readonly view: PlayerView | null;
   readonly state: GameState | null;
   readonly outcome: Outcome;
   readonly isResolving: boolean;
   readonly clock: ClockSnapshot | null;
+  readonly peerDisconnect: PeerDisconnect | null;
   readonly dispatch: (move: Move) => void;
   readonly connectionStatus: ConnectionStatus;
   readonly lastError: string | null;
@@ -87,6 +93,7 @@ export const useNetworkedGame = ({
   const [outcome, setOutcome] = useState<Outcome>({ ended: false });
   const [isResolving, setIsResolving] = useState(false);
   const [clock, setClock] = useState<ClockSnapshot | null>(null);
+  const [peerDisconnect, setPeerDisconnect] = useState<PeerDisconnect | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [lastError, setLastError] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
@@ -100,65 +107,90 @@ export const useNetworkedGame = ({
   }, []);
 
   useEffect(() => {
-    const url = `${workerBaseUrl}/match/${matchId}/ws`;
-    const ws = new WebSocket(url);
-    wsRef.current = ws;
-    setStatus('connecting');
+    let cancelled = false;
+    let retryCount = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-    ws.addEventListener('open', () => {
-      setStatus('open');
-      const join: ClientMessage = {
-        type: 'join',
-        protocolVersion: PROTOCOL_VERSION,
-        matchId,
-        playerId: localPlayerId,
-        sessionToken: tokenRef.current,
-      };
-      ws.send(encode(join));
-    });
+    const connect = (): void => {
+      if (cancelled) return;
+      const url = `${workerBaseUrl}/match/${matchId}/ws`;
+      const ws = new WebSocket(url);
+      wsRef.current = ws;
+      setStatus('connecting');
 
-    ws.addEventListener('message', (event: MessageEvent) => {
-      const raw = typeof event.data === 'string' ? event.data : '';
-      const result = decodeServerMessage(raw);
-      if (!result.ok) {
-        console.warn('decode failed', result.reason);
-        return;
-      }
-      const msg = result.value;
-      switch (msg.type) {
-        case 'state':
-          setView(msg.view);
-          setOutcome(msg.outcome);
-          setIsResolving(msg.isResolving);
-          break;
-        case 'error':
-          console.error('server error', msg.code, msg.message);
-          setLastError(`${msg.code}: ${msg.message}`);
-          break;
-        case 'clock':
-          setClock({
-            activePlayerId: msg.activePlayerId,
-            budgetMs: msg.budgetMs,
-            bankMs: msg.bankMs,
-            turnStartedAt: msg.turnStartedAt,
-          });
-          break;
-        case 'peer-disconnected':
-        case 'pong':
-          // Handled in M3#5.
-          break;
-      }
-    });
+      ws.addEventListener('open', () => {
+        retryCount = 0;
+        setStatus('open');
+        const join: ClientMessage = {
+          type: 'join',
+          protocolVersion: PROTOCOL_VERSION,
+          matchId,
+          playerId: localPlayerId,
+          sessionToken: tokenRef.current,
+        };
+        ws.send(encode(join));
+      });
 
-    ws.addEventListener('close', () => {
-      setStatus('closed');
-    });
-    ws.addEventListener('error', () => {
-      setStatus('error');
-    });
+      ws.addEventListener('message', (event: MessageEvent) => {
+        const raw = typeof event.data === 'string' ? event.data : '';
+        const result = decodeServerMessage(raw);
+        if (!result.ok) {
+          console.warn('decode failed', result.reason);
+          return;
+        }
+        const msg = result.value;
+        switch (msg.type) {
+          case 'state':
+            setView(msg.view);
+            setOutcome(msg.outcome);
+            setIsResolving(msg.isResolving);
+            break;
+          case 'error':
+            console.error('server error', msg.code, msg.message);
+            setLastError(`${msg.code}: ${msg.message}`);
+            break;
+          case 'clock':
+            setClock({
+              activePlayerId: msg.activePlayerId,
+              budgetMs: msg.budgetMs,
+              bankMs: msg.bankMs,
+              turnStartedAt: msg.turnStartedAt,
+            });
+            break;
+          case 'peer-disconnected':
+            if (msg.graceRemainingMs > 0) {
+              setPeerDisconnect({
+                playerId: msg.playerId,
+                until: Date.now() + msg.graceRemainingMs,
+              });
+            } else {
+              setPeerDisconnect(null);
+            }
+            break;
+          case 'pong':
+            break;
+        }
+      });
+
+      ws.addEventListener('close', () => {
+        if (cancelled) return;
+        setStatus('closed');
+        const delay = Math.min(1000 * Math.pow(2, retryCount), 10_000);
+        retryCount++;
+        retryTimer = setTimeout(connect, delay);
+      });
+      ws.addEventListener('error', () => {
+        if (cancelled) return;
+        setStatus('error');
+      });
+    };
+
+    connect();
 
     return () => {
-      ws.close();
+      cancelled = true;
+      if (retryTimer !== null) clearTimeout(retryTimer);
+      wsRef.current?.close();
       wsRef.current = null;
     };
   }, [matchId, localPlayerId, workerBaseUrl]);
@@ -174,6 +206,7 @@ export const useNetworkedGame = ({
     outcome,
     isResolving,
     clock,
+    peerDisconnect,
     dispatch,
     connectionStatus: status,
     lastError,

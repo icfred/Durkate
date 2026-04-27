@@ -12,6 +12,7 @@ import {
   type ClientMessage,
   type GameState,
   type Move,
+  type Outcome,
   type PlayerId,
   type ServerMessage,
 } from '@durak/shared';
@@ -23,10 +24,16 @@ const MIN_PLAYERS_TO_START = 2;
 const STANDARD_BUDGET_MS = 15_000;
 const STANDARD_BANK_INITIAL_MS = 60_000;
 
+const DISCONNECT_NOTIFY_DELAY_MS = 5_000;
+const DISCONNECT_FORFEIT_DELAY_MS = 30_000;
+
 interface PlayerSlot {
-  readonly ws: WebSocket;
-  readonly playerId: PlayerId;
-  readonly sessionToken: string;
+  playerId: PlayerId;
+  sessionToken: string;
+  ws: WebSocket | null;
+  disconnectedAt: number | null;
+  notifyTimer: ReturnType<typeof setTimeout> | null;
+  forfeitTimer: ReturnType<typeof setTimeout> | null;
 }
 
 interface MatchRoomEnv {
@@ -56,19 +63,23 @@ const pickAutoAction = (moves: readonly Move[]): Move | null => {
 /**
  * One Durable Object instance per match (keyed by match code via `idFromName`).
  *
- * Reconnect handling lands in M3#5 — for now, a closed WebSocket frees its slot.
+ * Disconnect grace: a closed WebSocket reserves its slot for 30s; if the
+ * player reconnects with the same sessionToken in that window, the game
+ * continues. After 30s the player forfeits — they become the durak.
  */
 export class MatchRoom {
   private gameState: GameState | null = null;
-  private slots: PlayerSlot[] = [];
+  private slots = new Map<PlayerId, PlayerSlot>();
   private matchId: string | null = null;
   private listedAsOpen = false;
+  private forfeitOutcome: Outcome | null = null;
 
   // Shot clock state.
   private banks = new Map<PlayerId, number>();
   private turnStartedAt: number | null = null;
   private activeAtTurnStart: PlayerId | null = null;
   private deadlineTimer: ReturnType<typeof setTimeout> | null = null;
+  private clockPausedAt: number | null = null;
 
   constructor(
     private readonly _state: DurableObjectState,
@@ -133,31 +144,54 @@ export class MatchRoom {
 
     this.matchId = msg.matchId;
 
-    const existing = this.slots.findIndex((s) => s.playerId === msg.playerId);
-    if (existing >= 0) {
-      const old = this.slots[existing];
-      if (old && old.ws !== ws) {
+    const existing = this.slots.get(msg.playerId);
+    if (existing) {
+      if (existing.sessionToken !== msg.sessionToken) {
+        this.sendTo(ws, {
+          type: 'error',
+          code: 'unknown',
+          message: 'session token mismatch',
+        });
+        ws.close();
+        return;
+      }
+      // Reconnect.
+      if (existing.ws && existing.ws !== ws) {
         try {
-          old.ws.close();
+          existing.ws.close();
         } catch {
           /* ignore */
         }
       }
-      this.slots[existing] = { ws, playerId: msg.playerId, sessionToken: msg.sessionToken };
-      console.log(`rejoin: ${msg.playerId}`);
+      const wasDisconnected = existing.ws === null;
+      existing.ws = ws;
+      existing.disconnectedAt = null;
+      this.clearGraceTimers(existing);
+      if (wasDisconnected) {
+        console.log(`reconnect: ${msg.playerId}`);
+        this.notifyPeersDisconnect(msg.playerId, 0); // signal "back"
+        if (this.activeAtTurnStart === msg.playerId) this.resumeClock();
+      }
     } else {
-      if (this.slots.length >= MAX_PLAYERS) {
+      if (this.slots.size >= MAX_PLAYERS) {
         this.sendTo(ws, { type: 'error', code: 'match_full', message: 'match is full' });
         ws.close();
         return;
       }
-      this.slots.push({ ws, playerId: msg.playerId, sessionToken: msg.sessionToken });
-      console.log(`join: ${msg.playerId} (slot ${this.slots.length.toString()})`);
+      this.slots.set(msg.playerId, {
+        playerId: msg.playerId,
+        sessionToken: msg.sessionToken,
+        ws,
+        disconnectedAt: null,
+        notifyTimer: null,
+        forfeitTimer: null,
+      });
+      console.log(`join: ${msg.playerId} (slots ${this.slots.size.toString()})`);
     }
 
     let gameJustStarted = false;
-    if (this.gameState === null && this.slots.length >= MIN_PLAYERS_TO_START) {
-      const playerIds = this.slots.map((s) => s.playerId);
+    if (this.gameState === null && this.slots.size >= MIN_PLAYERS_TO_START) {
+      const playerIds = [...this.slots.keys()];
       const seed = Math.floor(Math.random() * 1_000_000_000);
       this.gameState = createGame({ playerIds, seed });
       console.log(`game started: players=${playerIds.join(',')} seed=${seed.toString()}`);
@@ -169,7 +203,6 @@ export class MatchRoom {
     if (gameJustStarted && this.gameState) {
       this.startTurnFor(computeActivePlayer(this.gameState));
     } else if (this.gameState && this.activeAtTurnStart) {
-      // Rejoining player needs the current clock snapshot too.
       this.broadcastClock();
     }
 
@@ -177,7 +210,7 @@ export class MatchRoom {
   }
 
   private handleMove(ws: WebSocket, msg: Extract<ClientMessage, { type: 'move' }>): void {
-    const slot = this.slots.find((s) => s.ws === ws);
+    const slot = this.findSlotByWs(ws);
     if (!slot) {
       this.sendTo(ws, { type: 'error', code: 'not_joined', message: 'must join before moving' });
       return;
@@ -186,6 +219,7 @@ export class MatchRoom {
       this.sendTo(ws, { type: 'error', code: 'unknown', message: 'game has not started' });
       return;
     }
+    if (this.forfeitOutcome) return;
 
     const safeMove: Move = { ...msg.move, playerId: slot.playerId };
 
@@ -210,17 +244,95 @@ export class MatchRoom {
   }
 
   private onClose(ws: WebSocket): void {
-    const slot = this.slots.find((s) => s.ws === ws);
+    const slot = this.findSlotByWs(ws);
     if (!slot) return;
+    if (slot.ws !== ws) return; // stale close from a replaced ws — ignore.
     console.log(`disconnect: ${slot.playerId}`);
-    this.slots = this.slots.filter((s) => s.ws !== ws);
-    this.syncLobbyRegistry();
+    slot.ws = null;
+    slot.disconnectedAt = Date.now();
+
+    // If no game in progress, free the slot immediately.
+    if (this.gameState === null) {
+      this.slots.delete(slot.playerId);
+      this.syncLobbyRegistry();
+      return;
+    }
+
+    if (this.forfeitOutcome ?? getOutcome(this.gameState).ended) return;
+
+    // Pause shot clock if the disconnected player is the active turn player.
+    if (this.activeAtTurnStart === slot.playerId) this.pauseClock();
+
+    // Schedule grace events.
+    slot.notifyTimer = setTimeout(() => {
+      slot.notifyTimer = null;
+      this.notifyPeersDisconnect(
+        slot.playerId,
+        DISCONNECT_FORFEIT_DELAY_MS - DISCONNECT_NOTIFY_DELAY_MS,
+      );
+    }, DISCONNECT_NOTIFY_DELAY_MS);
+    slot.forfeitTimer = setTimeout(() => {
+      slot.forfeitTimer = null;
+      this.handleForfeit(slot.playerId);
+    }, DISCONNECT_FORFEIT_DELAY_MS);
+  }
+
+  private findSlotByWs(ws: WebSocket): PlayerSlot | undefined {
+    for (const slot of this.slots.values()) {
+      if (slot.ws === ws) return slot;
+    }
+    return undefined;
+  }
+
+  private clearGraceTimers(slot: PlayerSlot): void {
+    if (slot.notifyTimer !== null) {
+      clearTimeout(slot.notifyTimer);
+      slot.notifyTimer = null;
+    }
+    if (slot.forfeitTimer !== null) {
+      clearTimeout(slot.forfeitTimer);
+      slot.forfeitTimer = null;
+    }
+  }
+
+  private notifyPeersDisconnect(playerId: PlayerId, graceRemainingMs: number): void {
+    const msg: ServerMessage = {
+      type: 'peer-disconnected',
+      playerId,
+      graceRemainingMs,
+    };
+    for (const slot of this.slots.values()) {
+      if (!slot.ws) continue;
+      if (slot.playerId === playerId) continue;
+      this.sendTo(slot.ws, msg);
+    }
+  }
+
+  private handleForfeit(playerId: PlayerId): void {
+    if (!this.gameState) return;
+    if (getOutcome(this.gameState).ended) return;
+    if (this.forfeitOutcome) return;
+    console.log(`forfeit: ${playerId}`);
+    const winners = this.gameState.playerIds.filter((p) => p !== playerId);
+    this.forfeitOutcome = { ended: true, durak: playerId, winners };
+    this.clearDeadline();
+    this.activeAtTurnStart = null;
+    this.turnStartedAt = null;
+    this.clockPausedAt = null;
+    this.broadcastState();
+  }
+
+  private effectiveOutcome(): Outcome {
+    if (this.forfeitOutcome) return this.forfeitOutcome;
+    if (!this.gameState) return { ended: false };
+    return getOutcome(this.gameState);
   }
 
   private broadcastState(): void {
     if (!this.gameState) return;
-    const outcome = getOutcome(this.gameState);
-    for (const slot of this.slots) {
+    const outcome = this.effectiveOutcome();
+    for (const slot of this.slots.values()) {
+      if (!slot.ws) continue;
       this.sendTo(slot.ws, {
         type: 'state',
         view: viewFor(this.gameState, slot.playerId),
@@ -242,6 +354,7 @@ export class MatchRoom {
 
   private startTurnFor(playerId: PlayerId): void {
     this.clearDeadline();
+    this.clockPausedAt = null;
     if (!this.banks.has(playerId)) this.banks.set(playerId, STANDARD_BANK_INITIAL_MS);
     this.turnStartedAt = Date.now();
     this.activeAtTurnStart = playerId;
@@ -271,6 +384,7 @@ export class MatchRoom {
   private handleTimeout(playerId: PlayerId): void {
     if (!this.gameState) return;
     if (getOutcome(this.gameState).ended) return;
+    if (this.forfeitOutcome) return;
     const moves = getLegalMoves(this.gameState, playerId);
     const auto = pickAutoAction(moves);
     if (!auto) return;
@@ -283,7 +397,7 @@ export class MatchRoom {
   private afterMove(): void {
     this.broadcastState();
     if (!this.gameState) return;
-    if (getOutcome(this.gameState).ended) {
+    if (getOutcome(this.gameState).ended || this.forfeitOutcome) {
       this.clearDeadline();
       this.activeAtTurnStart = null;
       this.turnStartedAt = null;
@@ -292,17 +406,49 @@ export class MatchRoom {
     this.startTurnFor(computeActivePlayer(this.gameState));
   }
 
+  private pauseClock(): void {
+    if (this.clockPausedAt !== null) return;
+    if (this.turnStartedAt === null || this.activeAtTurnStart === null) return;
+    this.clearDeadline();
+    this.clockPausedAt = Date.now();
+  }
+
+  private resumeClock(): void {
+    if (this.clockPausedAt === null) return;
+    if (this.turnStartedAt === null || this.activeAtTurnStart === null) {
+      this.clockPausedAt = null;
+      return;
+    }
+    const player = this.activeAtTurnStart;
+    const pauseDuration = Date.now() - this.clockPausedAt;
+    this.turnStartedAt += pauseDuration;
+    this.clockPausedAt = null;
+    const elapsed = Date.now() - this.turnStartedAt;
+    const bank = this.banks.get(player) ?? STANDARD_BANK_INITIAL_MS;
+    const remaining = STANDARD_BUDGET_MS + bank - elapsed;
+    if (remaining <= 0) {
+      this.handleTimeout(player);
+      return;
+    }
+    this.deadlineTimer = setTimeout(() => {
+      this.handleTimeout(player);
+    }, remaining);
+    this.broadcastClock();
+  }
+
   private broadcastClock(): void {
     if (this.activeAtTurnStart === null || this.turnStartedAt === null) return;
     const bank = this.banks.get(this.activeAtTurnStart) ?? STANDARD_BANK_INITIAL_MS;
-    for (const slot of this.slots) {
-      this.sendTo(slot.ws, {
-        type: 'clock',
-        activePlayerId: this.activeAtTurnStart,
-        budgetMs: STANDARD_BUDGET_MS,
-        bankMs: bank,
-        turnStartedAt: this.turnStartedAt,
-      });
+    const msg: ServerMessage = {
+      type: 'clock',
+      activePlayerId: this.activeAtTurnStart,
+      budgetMs: STANDARD_BUDGET_MS,
+      bankMs: bank,
+      turnStartedAt: this.turnStartedAt,
+    };
+    for (const slot of this.slots.values()) {
+      if (!slot.ws) continue;
+      this.sendTo(slot.ws, msg);
     }
   }
 
@@ -310,7 +456,8 @@ export class MatchRoom {
 
   private syncLobbyRegistry(): void {
     if (!this.matchId) return;
-    const shouldBeOpen = this.gameState === null && this.slots.length === 1;
+    const connectedCount = [...this.slots.values()].filter((s) => s.ws !== null).length;
+    const shouldBeOpen = this.gameState === null && connectedCount === 1;
     if (shouldBeOpen === this.listedAsOpen) return;
     this.listedAsOpen = shouldBeOpen;
     const action = shouldBeOpen ? 'open' : 'close';
