@@ -24,6 +24,10 @@ interface PlayerSlot {
   readonly sessionToken: string;
 }
 
+interface MatchRoomEnv {
+  readonly LOBBY_REGISTRY: DurableObjectNamespace;
+}
+
 /**
  * One Durable Object instance per match (keyed by match code via `idFromName`).
  *
@@ -32,10 +36,12 @@ interface PlayerSlot {
 export class MatchRoom {
   private gameState: GameState | null = null;
   private slots: PlayerSlot[] = [];
+  private matchId: string | null = null;
+  private listedAsOpen = false;
 
   constructor(
     private readonly _state: DurableObjectState,
-    private readonly _env: unknown,
+    private readonly env: MatchRoomEnv,
   ) {}
 
   fetch(request: Request): Response {
@@ -94,7 +100,8 @@ export class MatchRoom {
       return;
     }
 
-    // Already in this match? Replace the connection (basic reconnect — full impl in M3#5).
+    this.matchId = msg.matchId;
+
     const existing = this.slots.findIndex((s) => s.playerId === msg.playerId);
     if (existing >= 0) {
       const old = this.slots[existing];
@@ -125,6 +132,7 @@ export class MatchRoom {
     }
 
     this.broadcastState();
+    this.syncLobbyRegistry();
   }
 
   private handleMove(ws: WebSocket, msg: Extract<ClientMessage, { type: 'move' }>): void {
@@ -138,7 +146,6 @@ export class MatchRoom {
       return;
     }
 
-    // Defensive: force the move's playerId to match the connection's player.
     const safeMove: Move = { ...msg.move, playerId: slot.playerId };
 
     if (!isLegalMove(this.gameState, safeMove)) {
@@ -164,8 +171,8 @@ export class MatchRoom {
     const slot = this.slots.find((s) => s.ws === ws);
     if (!slot) return;
     console.log(`disconnect: ${slot.playerId}`);
-    // Slot freed for now; reconnect grace + slot retention lands in M3#5.
     this.slots = this.slots.filter((s) => s.ws !== ws);
+    this.syncLobbyRegistry();
   }
 
   private broadcastState(): void {
@@ -187,5 +194,29 @@ export class MatchRoom {
     } catch (e) {
       console.error('send failed', e);
     }
+  }
+
+  /**
+   * A lobby is "open" exactly when it has 1 player and no game has started.
+   * Anything else (full, empty, in-progress) is "closed" from the registry's view.
+   */
+  private syncLobbyRegistry(): void {
+    if (!this.matchId) return;
+    const shouldBeOpen = this.gameState === null && this.slots.length === 1;
+    if (shouldBeOpen === this.listedAsOpen) return;
+    this.listedAsOpen = shouldBeOpen;
+    const action = shouldBeOpen ? 'open' : 'close';
+    const stub = this.env.LOBBY_REGISTRY.get(this.env.LOBBY_REGISTRY.idFromName('main'));
+    stub
+      .fetch(
+        new Request(`http://internal/${action}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ matchId: this.matchId }),
+        }),
+      )
+      .catch((e: unknown) => {
+        console.error(`registry ${action} failed`, e);
+      });
   }
 }

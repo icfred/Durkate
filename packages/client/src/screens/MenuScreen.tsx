@@ -1,6 +1,18 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const REFRESH_INTERVAL_MS = 3000;
+
+const WORKER_BASE_URL = (import.meta.env.VITE_WORKER_BASE_URL ?? 'ws://localhost:8787').replace(
+  /\/$/,
+  '',
+);
+const HTTP_BASE_URL = WORKER_BASE_URL.replace(/^ws/, 'http');
+
+interface Lobby {
+  readonly matchId: string;
+  readonly openedAt: number;
+}
 
 const generateCode = (): string => {
   const bytes = crypto.getRandomValues(new Uint8Array(6));
@@ -20,6 +32,34 @@ interface MenuScreenProps {
 
 export function MenuScreen({ onPractice, onHost, onJoin }: MenuScreenProps) {
   const [joinCode, setJoinCode] = useState('');
+  const [lobbies, setLobbies] = useState<Lobby[]>([]);
+  const [lobbyError, setLobbyError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const fetchLobbies = async () => {
+      try {
+        const res = await fetch(`${HTTP_BASE_URL}/lobbies`);
+        if (!res.ok) throw new Error(`HTTP ${res.status.toString()}`);
+        const data = (await res.json()) as { lobbies?: Lobby[] };
+        if (cancelled) return;
+        setLobbies(data.lobbies ?? []);
+        setLobbyError(null);
+      } catch (e) {
+        if (cancelled) return;
+        setLobbyError(e instanceof Error ? e.message : 'fetch failed');
+      }
+    };
+    void fetchLobbies();
+    const id = window.setInterval(() => {
+      void fetchLobbies();
+    }, REFRESH_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, []);
+
   const trimmedCode = joinCode.trim().toUpperCase();
   const canJoin = trimmedCode.length >= 4;
 
@@ -65,10 +105,50 @@ export function MenuScreen({ onPractice, onHost, onJoin }: MenuScreenProps) {
             join
           </button>
         </div>
+
+        <div style={lobbiesPanelStyle}>
+          <div style={lobbiesHeaderStyle}>
+            <span>open lobbies</span>
+            <span style={{ color: '#666', fontSize: 11 }}>
+              {lobbyError ? 'offline' : `${lobbies.length.toString()} open`}
+            </span>
+          </div>
+          {lobbies.length === 0 ? (
+            <div style={emptyStyle}>
+              {lobbyError ? 'server unreachable' : 'no open lobbies — host one'}
+            </div>
+          ) : (
+            <ul style={lobbyListStyle}>
+              {lobbies.map((l) => (
+                <li key={l.matchId}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onJoin(l.matchId);
+                    }}
+                    style={lobbyRowStyle}
+                  >
+                    <span style={lobbyCodeStyle}>{l.matchId}</span>
+                    <span style={{ color: '#888', fontSize: 12 }}>
+                      {ageLabel(Date.now() - l.openedAt)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </div>
   );
 }
+
+const ageLabel = (ms: number): string => {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  if (sec < 60) return `${sec.toString()}s ago`;
+  const min = Math.floor(sec / 60);
+  return `${min.toString()}m ago`;
+};
 
 const pageStyle: CSSProperties = {
   position: 'absolute',
@@ -86,7 +166,7 @@ const panelStyle: CSSProperties = {
   border: '1px solid #303040',
   borderRadius: 8,
   padding: '2.5rem 3rem',
-  minWidth: 360,
+  minWidth: 380,
   display: 'flex',
   flexDirection: 'column',
   gap: 8,
@@ -129,4 +209,58 @@ const inputStyle: CSSProperties = {
   fontFamily: 'ui-monospace, monospace',
   letterSpacing: 4,
   textTransform: 'uppercase',
+};
+
+const lobbiesPanelStyle: CSSProperties = {
+  marginTop: 24,
+  paddingTop: 16,
+  borderTop: '1px solid #303040',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 6,
+};
+
+const lobbiesHeaderStyle: CSSProperties = {
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'baseline',
+  fontSize: 13,
+  color: '#aaa',
+  textTransform: 'uppercase',
+  letterSpacing: 1,
+};
+
+const emptyStyle: CSSProperties = {
+  color: '#666',
+  fontSize: 13,
+  padding: '8px 0',
+};
+
+const lobbyListStyle: CSSProperties = {
+  listStyle: 'none',
+  padding: 0,
+  margin: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+};
+
+const lobbyRowStyle: CSSProperties = {
+  width: '100%',
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  background: '#1d1d28',
+  color: '#ddd',
+  border: '1px solid #303040',
+  borderRadius: 4,
+  padding: '0.5rem 0.8rem',
+  cursor: 'pointer',
+  fontSize: 13,
+  textAlign: 'left',
+};
+
+const lobbyCodeStyle: CSSProperties = {
+  fontFamily: 'ui-monospace, monospace',
+  letterSpacing: 4,
 };

@@ -4,20 +4,28 @@
   "main": "src/index.ts",
   "compatibility_date": "2025-04-01",
   "dev": {
-    "port": 8787
+    "port": 8787,
   },
   "durable_objects": {
     "bindings": [
       {
         "name": "MATCH_ROOM",
-        "class_name": "MatchRoom"
-      }
-    ]
+        "class_name": "MatchRoom",
+      },
+      {
+        "name": "LOBBY_REGISTRY",
+        "class_name": "LobbyRegistry",
+      },
+    ],
   },
   "migrations": [
     {
       "tag": "v1",
-      "new_sqlite_classes": ["MatchRoom"]
-    }
-  ]
+      "new_sqlite_classes": ["MatchRoom"],
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["LobbyRegistry"],
+    },
+  ],
 }
