@@ -10,8 +10,8 @@ import {
   canClaimDailyTopUp,
   DAILY_TOPUP_COINS,
   MATCH_REWARDS,
-  type MatchOutcome,
-  type Mode,
+  PRACTICE_AWARD_COOLDOWN_MS,
+  type MatchType,
 } from '@durak/shared';
 import { verifyFirebaseIdToken } from '../auth/verifyIdToken';
 import {
@@ -64,17 +64,15 @@ const authenticate = async (
 };
 
 interface AwardMatchBody {
-  readonly mode: Mode;
-  readonly outcome: MatchOutcome;
+  readonly matchType: MatchType;
+  readonly won: boolean;
 }
 
 const isAwardMatchBody = (b: unknown): b is AwardMatchBody => {
   if (!b || typeof b !== 'object') return false;
   const obj = b as Record<string, unknown>;
-  return (
-    (obj.mode === '1v1' || obj.mode === '6-ffa') &&
-    (obj.outcome === 'win' || obj.outcome === 'loss')
-  );
+  const validType = obj.matchType === '1v1' || obj.matchType === '6-ffa' || obj.matchType === 'practice';
+  return validType && typeof obj.won === 'boolean';
 };
 
 const fieldNumber = (snap: DocSnapshot | null, key: string, fallback: number): number => {
@@ -97,17 +95,28 @@ export const handleAwardMatch = async (
     return err(400, 'invalid json', cors);
   }
   if (!isAwardMatchBody(body)) {
-    return err(400, 'expected { mode, outcome }', cors);
+    return err(400, 'expected { matchType, won }', cors);
   }
 
-  const reward = MATCH_REWARDS[body.mode][body.outcome];
+  const outcome = body.won ? 'win' : 'loss';
+  const reward = MATCH_REWARDS[body.matchType][outcome];
   const path = `users/${auth.uid}`;
 
   const before = await getDocSnapshot(env.serviceAccount, path);
   if (!before) return err(404, 'profile not found', cors);
 
+  if (body.matchType === 'practice') {
+    const last = before.fields.lastPracticeAwardAt;
+    const lastMs = last instanceof Date ? last.getTime() : 0;
+    if (Date.now() - lastMs < PRACTICE_AWARD_COOLDOWN_MS) {
+      return err(429, 'practice award cooldown', cors);
+    }
+  }
+
+  const now = new Date();
   await commitWrite(env.serviceAccount, path, {
     increments: { coins: reward.coins, xp: reward.xp },
+    ...(body.matchType === 'practice' ? { set: { lastPracticeAwardAt: now } } : {}),
   });
 
   return json(

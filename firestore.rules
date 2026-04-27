@@ -28,7 +28,7 @@ service cloud.firestore {
       allow update: if request.auth != null
         && request.auth.uid == userId
         && !request.resource.data.diff(resource.data).affectedKeys()
-            .hasAny(['coins', 'xp', 'lastTopUpAt']);
+            .hasAny(['coins', 'xp', 'lastTopUpAt', 'lastPracticeAwardAt']);
       allow delete: if false;
     }
 

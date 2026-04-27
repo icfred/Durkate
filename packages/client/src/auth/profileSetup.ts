@@ -41,6 +41,7 @@ export const createUserProfile = async ({
     coins: INITIAL_ECONOMY.coins,
     xp: INITIAL_ECONOMY.xp,
     lastTopUpAt: INITIAL_ECONOMY.lastTopUpAt,
+    lastPracticeAwardAt: INITIAL_ECONOMY.lastPracticeAwardAt,
     createdAt: serverTimestamp(),
   });
 

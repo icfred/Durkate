@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocalGame } from '../game/useLocalGame';
 import { useDifficulty } from '../game/useDifficulty';
 import { GameTable } from './GameTable';
+import { postAwardMatch } from '../economy/api';
 
 const PLAYER_IDS = ['human', 'bot'] as const;
 const LOCAL_PLAYER_ID = 'human';
@@ -19,6 +20,17 @@ export function PracticeScreen({ onExit }: PracticeScreenProps) {
     seed,
     difficulty,
   });
+  const awardedSeedRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!game.outcome.ended) return;
+    if (awardedSeedRef.current === seed) return;
+    awardedSeedRef.current = seed;
+    const won = game.outcome.durak !== LOCAL_PLAYER_ID;
+    postAwardMatch('practice', won).catch((e: unknown) => {
+      console.warn('practice award failed', e);
+    });
+  }, [game.outcome, seed]);
 
   return (
     <GameTable

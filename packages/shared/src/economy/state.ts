@@ -8,12 +8,15 @@ export interface Economy {
   readonly xp: number;
   /** ISO timestamp string of the last daily top-up, or null if never claimed. */
   readonly lastTopUpAt: string | null;
+  /** ISO timestamp string of the last practice match award, for rate limiting. */
+  readonly lastPracticeAwardAt: string | null;
 }
 
 export const INITIAL_ECONOMY: Economy = {
   coins: 0,
   xp: 0,
   lastTopUpAt: null,
+  lastPracticeAwardAt: null,
 };
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;

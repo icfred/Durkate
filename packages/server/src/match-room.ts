@@ -7,6 +7,7 @@ import {
   getOutcome,
   IllegalMoveError,
   isLegalMove,
+  MATCH_REWARDS,
   PROTOCOL_VERSION,
   viewFor,
   type ClientMessage,
@@ -16,6 +17,8 @@ import {
   type PlayerId,
   type ServerMessage,
 } from '@durak/shared';
+import { commitWrite } from './firestore/rest';
+import { parseServiceAccount, type ServiceAccount } from './firestore/serviceAccount';
 
 const MAX_PLAYERS = 6;
 const MIN_PLAYERS_TO_START = 2;
@@ -39,6 +42,7 @@ interface PlayerSlot {
 
 interface MatchRoomEnv {
   readonly LOBBY_REGISTRY: DurableObjectNamespace;
+  readonly SERVICE_ACCOUNT_JSON?: string;
 }
 
 const computeActivePlayer = (state: GameState): PlayerId => {
@@ -74,6 +78,7 @@ export class MatchRoom {
   private matchId: string | null = null;
   private listedAsOpen = false;
   private forfeitOutcome: Outcome | null = null;
+  private awardsGranted = false;
 
   // Shot clock state.
   private banks = new Map<PlayerId, number>();
@@ -323,12 +328,56 @@ export class MatchRoom {
     this.turnStartedAt = null;
     this.clockPausedAt = null;
     this.broadcastState();
+    this.maybeAwardMatch(this.forfeitOutcome);
   }
 
   private effectiveOutcome(): Outcome {
     if (this.forfeitOutcome) return this.forfeitOutcome;
     if (!this.gameState) return { ended: false };
     return getOutcome(this.gameState);
+  }
+
+  /**
+   * Credit each non-durak player with the per-match reward. Idempotent: a
+   * single match instance will only fire awards once even if `broadcastState`
+   * is called repeatedly during reconnects.
+   *
+   * Player IDs are Firebase UIDs (the client passes `auth.user.uid` as the
+   * playerId). Worst-case spoofing risk — credits go to the spoofer's own
+   * account — is acceptable here since farming requires finishing a real
+   * match against a real opponent. Token verification on join is a follow-up.
+   */
+  private maybeAwardMatch(outcome: Outcome): void {
+    if (this.awardsGranted) return;
+    if (!outcome.ended) return;
+    if (!this.gameState) return;
+    if (!this.env.SERVICE_ACCOUNT_JSON) return;
+
+    this.awardsGranted = true;
+    let sa: ServiceAccount;
+    try {
+      sa = parseServiceAccount(this.env.SERVICE_ACCOUNT_JSON);
+    } catch (e) {
+      console.error('award: bad service account', e);
+      return;
+    }
+
+    // Treat 1v1 by default; M9 will pass mode through and switch to 6-ffa.
+    const matchType = '1v1';
+    const players = this.gameState.playerIds;
+    const writes: Promise<void>[] = [];
+    for (const pid of players) {
+      const won = outcome.durak !== pid;
+      const reward = MATCH_REWARDS[matchType][won ? 'win' : 'loss'];
+      writes.push(
+        commitWrite(sa, `users/${pid}`, {
+          increments: { coins: reward.coins, xp: reward.xp },
+        }).catch((e: unknown) => {
+          console.error(`award failed for ${pid}`, e);
+        }),
+      );
+    }
+    void Promise.all(writes);
   }
 
   private broadcastState(): void {
@@ -405,10 +454,12 @@ export class MatchRoom {
   private afterMove(): void {
     this.broadcastState();
     if (!this.gameState) return;
-    if (getOutcome(this.gameState).ended || this.forfeitOutcome) {
+    const outcome = this.effectiveOutcome();
+    if (outcome.ended) {
       this.clearDeadline();
       this.activeAtTurnStart = null;
       this.turnStartedAt = null;
+      this.maybeAwardMatch(outcome);
       return;
     }
     this.startTurnFor(computeActivePlayer(this.gameState));
