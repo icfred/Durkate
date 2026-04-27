@@ -3,6 +3,7 @@ import type { Move } from '../rules/moves';
 import type { GameState, PlayerId } from '../rules/state';
 import { pickEasyMove } from './easy';
 import { pickMediumMove } from './medium';
+import { pickHardMove } from './hard';
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
@@ -24,11 +25,11 @@ export const pickBotMove = (
     case 'medium':
       return pickMediumMove(state, playerId, rng);
     case 'hard':
-      // M6#42 — falls back to medium until hard ships.
-      return pickMediumMove(state, playerId, rng);
+      return pickHardMove(state, playerId, rng);
   }
 };
 
 export * from './evaluator';
 export * from './easy';
 export * from './medium';
+export * from './hard';
