@@ -191,14 +191,14 @@ export function GameTable({
 
   return (
     <div style={tableWrapperStyle}>
+      <div style={feltStyle} aria-hidden />
+      <div style={grainStyle} aria-hidden />
       <div
         style={{
           ...stageStyle,
           transform: `scale(${stageScale.toString()})`,
         }}
       >
-        <div style={feltStyle} />
-        <div style={grainStyle} aria-hidden />
         <div style={canvasLayerStyle}>
           <Application
             key={`r${pixiResolution.toFixed(2)}`}
@@ -324,7 +324,11 @@ const tableWrapperStyle = {
   position: 'absolute' as const,
   inset: 0,
   overflow: 'hidden' as const,
-  background: 'var(--bureau-100)',
+  // Wrapper itself is the felt — no black letterbox even on viewports that
+  // don't share the design's 16:9 ratio. The scaled stage sits centered on
+  // top of it, so the table appears to extend edge-to-edge.
+  background:
+    'radial-gradient(ellipse at 50% 45%, #2d4a35 0%, #1f3527 55%, #131410 100%), var(--bureau-100)',
   display: 'flex' as const,
   alignItems: 'center' as const,
   justifyContent: 'center' as const,
@@ -338,17 +342,16 @@ const stageStyle = {
   // transformOrigin defaults to 'center center'; scale around the middle so
   // flexbox centers the visual without us doing any translate math.
   // `transform` is applied inline (depends on the live stage scale).
-  overflow: 'hidden' as const,
-  background: 'var(--bureau-100)',
-  boxShadow: '0 0 0 1px var(--bureau-60), 0 8px 32px rgba(0, 0, 0, 0.6)',
 };
 
 const feltStyle = {
   position: 'absolute' as const,
   inset: 0,
-  background:
-    'radial-gradient(ellipse at 50% 45%, #2d4a35 0%, #1f3527 55%, #131410 100%)',
   pointerEvents: 'none' as const,
+  // Soft fade ring tying the centered play-area into the surrounding felt.
+  // Doesn't carry colour by itself — that comes from `tableWrapperStyle`.
+  background:
+    'radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(12,13,10,0.45) 100%)',
 };
 
 const canvasLayerStyle = {
