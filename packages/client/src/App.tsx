@@ -7,6 +7,7 @@ import { AuthFlow } from './screens/AuthFlow';
 import { MenuScreen } from './screens/MenuScreen';
 import { PracticeScreen } from './screens/PracticeScreen';
 import { NetworkedGameScreen } from './screens/NetworkedGameScreen';
+import { CatalogueScreen } from './screens/CatalogueScreen';
 import { EarningsProvider, useEarnings } from './ui/EarningsToast';
 import { DevPanelProvider } from './ui/DevPanel';
 import { postDailyTopup } from './economy/api';
@@ -14,7 +15,8 @@ import { postDailyTopup } from './economy/api';
 type Route =
   | { readonly type: 'menu' }
   | { readonly type: 'practice' }
-  | { readonly type: 'networked'; readonly matchId: string };
+  | { readonly type: 'networked'; readonly matchId: string }
+  | { readonly type: 'catalogue' };
 
 function Routed() {
   const auth = useAuth();
@@ -61,12 +63,17 @@ function Routed() {
           onJoin={(code) => {
             setRoute({ type: 'networked', matchId: code });
           }}
+          onCatalogue={() => {
+            setRoute({ type: 'catalogue' });
+          }}
         />
       );
     case 'practice':
       return <PracticeScreen onExit={goMenu} />;
     case 'networked':
       return <NetworkedGameScreen matchId={route.matchId} onExit={goMenu} />;
+    case 'catalogue':
+      return <CatalogueScreen onExit={goMenu} />;
   }
 }
 

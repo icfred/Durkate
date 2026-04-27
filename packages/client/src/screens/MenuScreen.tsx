@@ -35,9 +35,10 @@ interface MenuScreenProps {
   readonly onPractice: () => void;
   readonly onHost: (code: string) => void;
   readonly onJoin: (code: string) => void;
+  readonly onCatalogue: () => void;
 }
 
-export function MenuScreen({ onPractice, onHost, onJoin }: MenuScreenProps) {
+export function MenuScreen({ onPractice, onHost, onJoin, onCatalogue }: MenuScreenProps) {
   const { profile, updateDisplayName } = useUserProfile();
   const [difficulty, setDifficulty] = useDifficulty();
   const [editingName, setEditingName] = useState(false);
@@ -195,6 +196,14 @@ export function MenuScreen({ onPractice, onHost, onJoin }: MenuScreenProps) {
               disabled={!canJoin}
             >
               join
+            </Button>
+          </div>
+        </Panel>
+
+        <Panel title="Wardrobe" style={sectionStyle}>
+          <div style={primaryActionStyle}>
+            <Button kind="secondary" onClick={onCatalogue} fullWidth>
+              browse cosmetics
             </Button>
           </div>
         </Panel>
