@@ -5,3 +5,4 @@ export * from './protocol';
 export * from './rating';
 export * from './bots';
 export * from './economy';
+export * from './cosmetics';
