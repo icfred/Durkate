@@ -26,6 +26,13 @@ const SHADOW_OFFSET = 2;
 const TRUMP_RING_GAP = 2;
 const TRUMP_RING_WIDTH = 2;
 
+const RANK_FONT = 20;
+const SUIT_FONT_SMALL = 13;
+const SUIT_FONT_BIG = 40;
+const CORNER_PAD_X = 6;
+const CORNER_PAD_Y = 4;
+const RANK_SUIT_GAP = 19;
+
 interface CardProps {
   readonly card: CardData | undefined;
   readonly x: number;
@@ -66,13 +73,13 @@ export function Card({
     (g: Graphics) => {
       g.clear();
 
-      // Paper drop shadow — hard offset, no blur.
+      // Hard ink drop shadow.
       g.roundRect(SHADOW_OFFSET, SHADOW_OFFSET, CARD_WIDTH, CARD_HEIGHT, CARD_RADIUS).fill({
         color: 0x000000,
         alpha: 0.6,
       });
 
-      // Trump ochre ring (drawn before card so it sits behind the border).
+      // Trump ochre glow (drawn first so it sits behind the ink border).
       if (trump) {
         g.roundRect(
           -TRUMP_RING_GAP,
@@ -84,13 +91,12 @@ export function Card({
       }
 
       if (card) {
-        // Paper face — desaturated to paper-80 if beaten.
         const faceColor = beaten ? 0xcfc3a3 : theme.color.cardFace;
         g.roundRect(0, 0, CARD_WIDTH, CARD_HEIGHT, CARD_RADIUS)
           .fill(faceColor)
           .stroke({ color: outline, width: outlineWidth });
       } else {
-        // Card back — stamp-red base with paper frame inset.
+        // Card back: stamp-red base with paper frame inset.
         g.roundRect(0, 0, CARD_WIDTH, CARD_HEIGHT, CARD_RADIUS)
           .fill(theme.color.cardBack)
           .stroke({ color: outline, width: outlineWidth });
@@ -100,7 +106,6 @@ export function Card({
         });
       }
 
-      // Trump outer line (sharper second pass, defines the ring).
       if (trump) {
         g.roundRect(
           -TRUMP_RING_GAP - TRUMP_RING_WIDTH / 2,
@@ -116,6 +121,18 @@ export function Card({
 
   const interactive = Boolean(onClick ?? onPointerEnter ?? onPointerLeave);
   const suitColor = card ? SUIT_COLOR[card.suit] : theme.color.cardBackPattern;
+  const rankStyle = {
+    fontSize: RANK_FONT,
+    fill: suitColor,
+    fontFamily: FONT_DISPLAY,
+    fontWeight: '700' as const,
+    letterSpacing: 0.5,
+  };
+  const suitSmallStyle = {
+    fontSize: SUIT_FONT_SMALL,
+    fill: suitColor,
+    fontFamily: FONT_SUIT,
+  };
 
   return (
     <pixiContainer
@@ -131,68 +148,44 @@ export function Card({
       <pixiGraphics draw={draw} />
       {card ? (
         <>
+          {/* Top-left corner: rank above, suit below. */}
           <pixiText
             text={card.rank}
-            x={6}
-            y={4}
-            style={{
-              fontSize: 18,
-              fill: suitColor,
-              fontFamily: FONT_DISPLAY,
-              fontWeight: '700',
-              letterSpacing: 1,
-            }}
+            x={CORNER_PAD_X}
+            y={CORNER_PAD_Y}
+            style={rankStyle}
           />
           <pixiText
             text={SUIT_GLYPH[card.suit]}
-            x={6}
-            y={26}
-            style={{
-              fontSize: 12,
-              fill: suitColor,
-              fontFamily: FONT_SUIT,
-            }}
+            x={CORNER_PAD_X}
+            y={CORNER_PAD_Y + RANK_SUIT_GAP}
+            style={suitSmallStyle}
           />
+          {/* Center pip. */}
           <pixiText
             text={SUIT_GLYPH[card.suit]}
             x={CARD_WIDTH / 2}
             y={CARD_HEIGHT / 2 + 2}
             anchor={0.5}
-            style={{
-              fontSize: 36,
-              fill: suitColor,
-              fontFamily: FONT_SUIT,
-            }}
+            style={{ fontSize: SUIT_FONT_BIG, fill: suitColor, fontFamily: FONT_SUIT }}
           />
-          <pixiContainer
-            x={CARD_WIDTH - 6}
-            y={CARD_HEIGHT - 4}
-            angle={180}
-            pivot={{ x: 0, y: 0 }}
-          >
-            <pixiText
-              text={card.rank}
-              x={0}
-              y={-18}
-              style={{
-                fontSize: 18,
-                fill: suitColor,
-                fontFamily: FONT_DISPLAY,
-                fontWeight: '700',
-                letterSpacing: 1,
-              }}
-            />
-            <pixiText
-              text={SUIT_GLYPH[card.suit]}
-              x={0}
-              y={-40}
-              style={{
-                fontSize: 12,
-                fill: suitColor,
-                fontFamily: FONT_SUIT,
-              }}
-            />
-          </pixiContainer>
+          {/* Bottom-right corner: rank+suit, rotated 180° around the corner anchor. */}
+          <pixiText
+            text={card.rank}
+            x={CARD_WIDTH - CORNER_PAD_X}
+            y={CARD_HEIGHT - CORNER_PAD_Y}
+            rotation={Math.PI}
+            anchor={{ x: 0, y: 0 }}
+            style={rankStyle}
+          />
+          <pixiText
+            text={SUIT_GLYPH[card.suit]}
+            x={CARD_WIDTH - CORNER_PAD_X}
+            y={CARD_HEIGHT - CORNER_PAD_Y - RANK_SUIT_GAP}
+            rotation={Math.PI}
+            anchor={{ x: 0, y: 0 }}
+            style={suitSmallStyle}
+          />
         </>
       ) : (
         <pixiText

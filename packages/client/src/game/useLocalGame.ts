@@ -92,18 +92,21 @@ export const useLocalGame = (opts: UseLocalGameOptions): UseLocalGameResult => {
       if (pendingResolution !== null) return;
       const final = applyMove(committed, move);
       const preview = previewMove(committed, move);
-      // Round-ending: pre-table non-empty AND post-table empty.
-      if (committed.table.length > 0 && final.table.length === 0) {
+      // Take always empties the table by transferring it to the defender,
+      // so check it BEFORE the generic "table cleared" branch — otherwise
+      // every take registers as a bita.
+      const tableJustCleared = committed.table.length > 0 && final.table.length === 0;
+      if (move.type === 'take') {
         setPendingResolution(preview);
-        setRoundEvent((prev) => ({ type: 'bita', key: (prev?.key ?? 0) + 1 }));
+        setRoundEvent((prev) => ({ type: 'take', key: (prev?.key ?? 0) + 1 }));
         resolutionTimerRef.current = setTimeout(() => {
           resolutionTimerRef.current = null;
           setPendingResolution(null);
           setCommitted(final);
         }, roundEndDelayMs);
-      } else if (move.type === 'take') {
+      } else if (tableJustCleared) {
         setPendingResolution(preview);
-        setRoundEvent((prev) => ({ type: 'take', key: (prev?.key ?? 0) + 1 }));
+        setRoundEvent((prev) => ({ type: 'bita', key: (prev?.key ?? 0) + 1 }));
         resolutionTimerRef.current = setTimeout(() => {
           resolutionTimerRef.current = null;
           setPendingResolution(null);

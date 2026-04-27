@@ -31,6 +31,12 @@ const SORT_LABEL = {
 const BUTTON_WIDTH = 110;
 const BUTTON_GAP = 8;
 
+// Logical stage dimensions — match the design-system mockups (table-hifi.html).
+// Everything inside `<div style={stageStyle}>` is positioned in this 1280×720
+// coordinate space; CSS transform scales it to the viewport.
+const STAGE_WIDTH = 1280;
+const STAGE_HEIGHT = 720;
+
 interface GameTableProps {
   readonly state: GameState;
   readonly view: PlayerView;
@@ -84,7 +90,10 @@ export function GameTable({
   });
 
   const size = useWindowSize();
-  const layout = computeLayout(size.width, size.height);
+  const layout = computeLayout(STAGE_WIDTH, STAGE_HEIGHT);
+  const stageScale = Math.min(size.width / STAGE_WIDTH, size.height / STAGE_HEIGHT);
+  const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
+  const pixiResolution = Math.max(1, stageScale * dpr);
 
   const [sortFlash, setSortFlash] = useState<string | null>(null);
   const [flashKey, setFlashKey] = useState(0);
@@ -182,16 +191,24 @@ export function GameTable({
 
   return (
     <div style={tableWrapperStyle}>
-      <div style={grainStyle} aria-hidden />
-      <div style={canvasLayerStyle}>
-        <Application
-          width={size.width}
-          height={size.height}
-          backgroundAlpha={0}
-          antialias
-          resolution={window.devicePixelRatio || 1}
-          autoDensity
-        >
+      <div
+        style={{
+          ...stageStyle,
+          transform: `translate(-50%, -50%) scale(${stageScale.toString()})`,
+        }}
+      >
+        <div style={feltStyle} />
+        <div style={grainStyle} aria-hidden />
+        <div style={canvasLayerStyle}>
+          <Application
+            key={`r${pixiResolution.toFixed(2)}`}
+            width={STAGE_WIDTH}
+            height={STAGE_HEIGHT}
+            backgroundAlpha={0}
+            antialias
+            resolution={pixiResolution}
+            autoDensity
+          >
         <PhaseBadge
           text={phaseText}
           x={layout.phaseBadge.x}
@@ -263,9 +280,9 @@ export function GameTable({
           />
         ))}
         </Application>
-      </div>
+        </div>
 
-      <div style={bannerStripStyle}>
+        <div style={bannerStripStyle}>
         <PlayerBanner
           displayName={localName}
           cardCount={localCardCount}
@@ -283,14 +300,15 @@ export function GameTable({
         )}
       </div>
 
-      <HudPrompt text={promptText} tone={promptTone} />
-      {profile && (
-        <div style={badgeOverlayStyle}>
-          <RankBadge coins={profile.coins} xp={profile.xp} size="small" />
-        </div>
-      )}
-      <ActionStamp event={roundEvent ?? null} />
-      <EndScreen outcome={outcome} localPlayerId={localPlayerId} onPlayAgain={onAction} />
+        <HudPrompt text={promptText} tone={promptTone} />
+        {profile && (
+          <div style={badgeOverlayStyle}>
+            <RankBadge coins={profile.coins} xp={profile.xp} size="small" />
+          </div>
+        )}
+        <ActionStamp event={roundEvent ?? null} />
+        <EndScreen outcome={outcome} localPlayerId={localPlayerId} onPlayAgain={onAction} />
+      </div>
     </div>
   );
 }
@@ -306,11 +324,28 @@ const tableWrapperStyle = {
   position: 'absolute' as const,
   inset: 0,
   overflow: 'hidden' as const,
-  // Felt: radial gradient from desaturated forest into bureau-dark at the
-  // edges. Per design-system mockups (table-hifi). Sprite-based felts are
-  // unlock cosmetics — hooked up later.
+  background: 'var(--bureau-100)',
+};
+
+const stageStyle = {
+  position: 'absolute' as const,
+  top: '50%',
+  left: '50%',
+  width: STAGE_WIDTH,
+  height: STAGE_HEIGHT,
+  transformOrigin: '0 0',
+  // `transform` is applied inline (depends on the live stage scale).
+  overflow: 'hidden' as const,
+  background: 'var(--bureau-100)',
+  boxShadow: '0 0 0 1px var(--bureau-60), 0 8px 32px rgba(0, 0, 0, 0.6)',
+};
+
+const feltStyle = {
+  position: 'absolute' as const,
+  inset: 0,
   background:
-    'radial-gradient(ellipse at 50% 45%, #2d4a35 0%, #1f3527 55%, #131410 100%), var(--bureau-100)',
+    'radial-gradient(ellipse at 50% 45%, #2d4a35 0%, #1f3527 55%, #131410 100%)',
+  pointerEvents: 'none' as const,
 };
 
 const canvasLayerStyle = {

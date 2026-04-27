@@ -5,18 +5,23 @@ interface ActionStampProps {
   readonly event: RoundEvent | null;
 }
 
-const SPRITE_BY_TYPE: Record<RoundEvent['type'], string> = {
-  take: '/sprites/as_take.png',
-  bita: '/sprites/as_bita.png',
+interface StampDef {
+  readonly text: string;
+  readonly color: string;
+}
+
+const STAMPS: Record<RoundEvent['type'], StampDef> = {
+  take: { text: 'ВЗЯЛ', color: 'var(--stamp-red)' },
+  bita: { text: 'БИТА', color: 'var(--approve-green)' },
 };
 
 const VISIBLE_MS = 700;
 const FADE_MS = 280;
 
 /**
- * HTML overlay that slams a pre-rendered stamp sprite (`as_*.png`) onto the
- * screen when a round resolves. The sprite is the source of truth; we only
- * animate it here. Sits on top of the Pixi canvas, ignores pointer events.
+ * Slams a stamp on the screen when a round resolves. CSS-rendered (not the
+ * `as_*.png` sprites — those have opaque backgrounds baked in). Sits above
+ * the canvas, ignores pointer events.
  */
 export function ActionStamp({ event }: ActionStampProps) {
   const [shown, setShown] = useState<RoundEvent | null>(null);
@@ -39,25 +44,26 @@ export function ActionStamp({ event }: ActionStampProps) {
   }, [event]);
 
   if (!shown) return null;
-  const src = SPRITE_BY_TYPE[shown.type];
+  const def = STAMPS[shown.type];
 
   return (
     <>
       <style>{keyframes}</style>
       <div style={overlayStyle} aria-hidden>
-        <img
+        <div
           key={shown.key}
-          src={src}
-          alt=""
-          className="sprite"
           style={{
             ...stampStyle,
+            color: def.color,
+            borderColor: def.color,
             animation:
               phase === 'in'
                 ? `action-slam ${(VISIBLE_MS / 1000).toString()}s var(--ease-stamp) forwards`
                 : `action-fade ${(FADE_MS / 1000).toString()}s var(--ease-snap) forwards`,
           }}
-        />
+        >
+          {def.text}
+        </div>
       </div>
     </>
   );
@@ -87,7 +93,15 @@ const overlayStyle: CSSProperties = {
 };
 
 const stampStyle: CSSProperties = {
-  width: 360,
-  height: 'auto',
-  filter: 'drop-shadow(4px 4px 0 rgba(12, 13, 10, 0.55))',
+  fontFamily: 'var(--font-display)',
+  fontWeight: 700,
+  fontSize: 96,
+  letterSpacing: 'var(--ls-stamp)',
+  textTransform: 'uppercase',
+  border: 'var(--bw-stamp) solid',
+  padding: '12px 32px',
+  background: 'transparent',
+  textShadow: '3px 3px 0 rgba(12, 13, 10, 0.55)',
+  filter:
+    'drop-shadow(2px 2px 0 rgba(12, 13, 10, 0.35)) drop-shadow(0 0 16px rgba(0,0,0,0.35))',
 };
