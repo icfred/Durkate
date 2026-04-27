@@ -1,0 +1,164 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  decodeServerMessage,
+  encode,
+  PROTOCOL_VERSION,
+  type Card,
+  type ClientMessage,
+  type GameState,
+  type Move,
+  type Outcome,
+  type PlayerId,
+  type PlayerView,
+} from '@durak/shared';
+
+export type ConnectionStatus = 'connecting' | 'open' | 'closed' | 'error';
+
+export interface UseNetworkedGameOptions {
+  readonly matchId: string;
+  readonly localPlayerId: PlayerId;
+  readonly workerBaseUrl: string;
+  readonly sessionToken?: string;
+}
+
+export interface UseNetworkedGameResult {
+  readonly view: PlayerView | null;
+  readonly state: GameState | null;
+  readonly outcome: Outcome;
+  readonly isResolving: boolean;
+  readonly dispatch: (move: Move) => void;
+  readonly connectionStatus: ConnectionStatus;
+  readonly lastError: string | null;
+}
+
+const PLACEHOLDER_CARD: Card = { rank: '6', suit: 'spades' };
+
+/**
+ * Build a minimal GameState from a PlayerView. Used by client-side helpers
+ * (computeHints, getLegalMoves) that need .length-only access to opponent
+ * hands; their actual cards are unknown to us so we fill with placeholders.
+ */
+const synthesizeState = (view: PlayerView, localPlayerId: PlayerId): GameState => {
+  const hands: Record<PlayerId, readonly Card[]> = {
+    [localPlayerId]: view.hand,
+  };
+  for (const opp of view.opponents) {
+    hands[opp.id] = new Array<Card>(opp.cardCount).fill(PLACEHOLDER_CARD);
+  }
+  const playerIds = [localPlayerId, ...view.opponents.map((o) => o.id)];
+  return {
+    seed: 0,
+    playerIds,
+    hands,
+    talon: new Array<Card>(view.talonSize).fill(PLACEHOLDER_CARD),
+    discard: new Array<Card>(view.discardSize).fill(PLACEHOLDER_CARD),
+    trump: view.trump,
+    trumpCard: view.trumpCard,
+    table: view.table,
+    attackerId: view.attackerId,
+    defenderId: view.defenderId,
+    outOrder: view.opponents.filter((o) => o.isOut).map((o) => o.id),
+    passedPlayers: view.passedPlayers,
+  };
+};
+
+const generateSessionToken = (): string => {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+};
+
+export const useNetworkedGame = ({
+  matchId,
+  localPlayerId,
+  workerBaseUrl,
+  sessionToken,
+}: UseNetworkedGameOptions): UseNetworkedGameResult => {
+  const [view, setView] = useState<PlayerView | null>(null);
+  const [outcome, setOutcome] = useState<Outcome>({ ended: false });
+  const [isResolving, setIsResolving] = useState(false);
+  const [status, setStatus] = useState<ConnectionStatus>('connecting');
+  const [lastError, setLastError] = useState<string | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+  const tokenRef = useRef<string>(sessionToken ?? generateSessionToken());
+
+  const dispatch = useCallback((move: Move) => {
+    const ws = wsRef.current;
+    if (ws?.readyState !== WebSocket.OPEN) return;
+    const msg: ClientMessage = { type: 'move', move };
+    ws.send(encode(msg));
+  }, []);
+
+  useEffect(() => {
+    const url = `${workerBaseUrl}/match/${matchId}/ws`;
+    const ws = new WebSocket(url);
+    wsRef.current = ws;
+    setStatus('connecting');
+
+    ws.addEventListener('open', () => {
+      setStatus('open');
+      const join: ClientMessage = {
+        type: 'join',
+        protocolVersion: PROTOCOL_VERSION,
+        matchId,
+        playerId: localPlayerId,
+        sessionToken: tokenRef.current,
+      };
+      ws.send(encode(join));
+    });
+
+    ws.addEventListener('message', (event: MessageEvent) => {
+      const raw = typeof event.data === 'string' ? event.data : '';
+      const result = decodeServerMessage(raw);
+      if (!result.ok) {
+        console.warn('decode failed', result.reason);
+        return;
+      }
+      const msg = result.value;
+      switch (msg.type) {
+        case 'state':
+          setView(msg.view);
+          setOutcome(msg.outcome);
+          setIsResolving(msg.isResolving);
+          break;
+        case 'error':
+          console.error('server error', msg.code, msg.message);
+          setLastError(`${msg.code}: ${msg.message}`);
+          break;
+        case 'clock':
+        case 'peer-disconnected':
+        case 'pong':
+          // Handled in M3#4 / M3#5.
+          break;
+      }
+    });
+
+    ws.addEventListener('close', () => {
+      setStatus('closed');
+    });
+    ws.addEventListener('error', () => {
+      setStatus('error');
+    });
+
+    return () => {
+      ws.close();
+      wsRef.current = null;
+    };
+  }, [matchId, localPlayerId, workerBaseUrl]);
+
+  const state = useMemo(
+    () => (view ? synthesizeState(view, localPlayerId) : null),
+    [view, localPlayerId],
+  );
+
+  return {
+    view,
+    state,
+    outcome,
+    isResolving,
+    dispatch,
+    connectionStatus: status,
+    lastError,
+  };
+};

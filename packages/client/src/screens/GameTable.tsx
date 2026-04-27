@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Application } from '@pixi/react';
-import { useLocalGame } from '../game/useLocalGame';
-import { computeLayout } from '../game/layout';
+import type { GameState, Move, Outcome, PlayerId, PlayerView } from '@durak/shared';
 import { useGameInput } from '../hooks/useGameInput';
 import { useWindowSize } from '../hooks/useWindowSize';
+import { computeLayout } from '../game/layout';
 import { computeHints, reasonCardIllegal, targetStateFor } from '../game/hints';
 import { useSfx } from '../audio/useSfx';
 import { theme } from '../theme';
@@ -18,9 +18,6 @@ import { SortFlash } from '../pixi/SortFlash';
 import { HudPrompt } from '../ui/HudPrompt';
 import { EndScreen } from '../ui/EndScreen';
 
-const PLAYER_IDS = ['human', 'bot'] as const;
-const LOCAL_PLAYER_ID = 'human';
-
 const SORT_LABEL = {
   rank: 'sorted by rank',
   suit: 'sorted by suit',
@@ -30,19 +27,32 @@ const SORT_LABEL = {
 const BUTTON_WIDTH = 110;
 const BUTTON_GAP = 8;
 
-export function GameScreen() {
+interface GameTableProps {
+  readonly state: GameState;
+  readonly view: PlayerView;
+  readonly outcome: Outcome;
+  readonly isResolving: boolean;
+  readonly localPlayerId: PlayerId;
+  readonly dispatch: (move: Move) => void;
+  readonly onAction: () => void;
+  readonly actionLabel: string;
+}
+
+export function GameTable({
+  state,
+  view,
+  outcome,
+  isResolving,
+  localPlayerId,
+  dispatch,
+  onAction,
+  actionLabel,
+}: GameTableProps) {
   const sfx = useSfx();
 
-  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1_000_000));
-  const game = useLocalGame({
-    playerIds: PLAYER_IDS,
-    localPlayerId: LOCAL_PLAYER_ID,
-    seed,
-  });
-
   const input = useGameInput({
-    view: game.view,
-    localPlayerId: LOCAL_PLAYER_ID,
+    view,
+    localPlayerId,
     dispatch: (move) => {
       switch (move.type) {
         case 'attack':
@@ -57,9 +67,9 @@ export function GameScreen() {
           sfx('card-pass');
           break;
       }
-      game.dispatch(move);
+      dispatch(move);
     },
-    enabled: !game.outcome.ended && !game.isResolving,
+    enabled: !outcome.ended && !isResolving,
   });
 
   const size = useWindowSize();
@@ -73,40 +83,38 @@ export function GameScreen() {
     sfx('card-flip');
   }, [input.sortMode, sfx]);
 
-  // Round-end sound when transition starts.
   useEffect(() => {
-    if (game.isResolving) sfx('round-end-clean');
-  }, [game.isResolving, sfx]);
+    if (isResolving) sfx('round-end-clean');
+  }, [isResolving, sfx]);
 
-  // Game-end stinger.
   useEffect(() => {
-    if (!game.outcome.ended) return;
-    const lost = game.outcome.durak === LOCAL_PLAYER_ID;
+    if (!outcome.ended) return;
+    const lost = outcome.durak === localPlayerId;
     sfx(lost ? 'game-lose' : 'game-win');
     sfx('game-stamp');
-  }, [game.outcome.ended, game.outcome.durak, sfx]);
+  }, [outcome.ended, outcome.durak, localPlayerId, sfx]);
 
-  const hints = computeHints(game.state, LOCAL_PLAYER_ID);
-  const opponent = game.view.opponents[0];
+  const hints = computeHints(state, localPlayerId);
+  const opponent = view.opponents[0];
   const opponentCardCount = opponent?.cardCount ?? 0;
 
-  const isMyAttack = !game.outcome.ended && game.state.attackerId === LOCAL_PLAYER_ID;
-  const isMyDefense = !game.outcome.ended && game.state.defenderId === LOCAL_PLAYER_ID;
+  const isMyAttack = !outcome.ended && state.attackerId === localPlayerId;
+  const isMyDefense = !outcome.ended && state.defenderId === localPlayerId;
 
-  const phaseText = game.isResolving
+  const phaseText = isResolving
     ? 'ROUND END'
-    : game.outcome.ended
+    : outcome.ended
       ? 'GAME OVER'
-      : isMyAttack && game.view.table.length === 0
+      : isMyAttack && view.table.length === 0
         ? 'YOUR ATTACK'
         : isMyDefense
           ? 'YOUR DEFENSE'
           : isMyAttack
             ? 'YOUR THROW-IN'
             : 'OPPONENT';
-  const phaseAccent: 'you' | 'opponent' | 'neutral' = game.isResolving
+  const phaseAccent: 'you' | 'opponent' | 'neutral' = isResolving
     ? 'neutral'
-    : game.outcome.ended
+    : outcome.ended
       ? 'neutral'
       : isMyAttack || isMyDefense
         ? 'you'
@@ -119,32 +127,26 @@ export function GameScreen() {
         ? input.displayedHand[input.hoveredIndex]
         : undefined;
   const focusedTargetState = targetStateFor(
-    game.view,
+    view,
     focusCard,
-    LOCAL_PLAYER_ID,
+    localPlayerId,
     input.focusedAttackIndex,
   );
 
   const hoveredCard =
     input.hoveredIndex !== null ? input.displayedHand[input.hoveredIndex] : undefined;
   const hoveredReason = hoveredCard
-    ? reasonCardIllegal(game.view, hoveredCard, LOCAL_PLAYER_ID, hints, input.focusedAttackIndex)
+    ? reasonCardIllegal(view, hoveredCard, localPlayerId, hints, input.focusedAttackIndex)
     : null;
 
   const promptText = hoveredReason ?? hints.stuckPrompt;
   const promptTone: 'neutral' | 'warn' = hoveredReason ? 'warn' : 'neutral';
 
-  const startNewGame = () => {
-    const next = Math.floor(Math.random() * 1_000_000);
-    setSeed(next);
-    game.reset(next);
-  };
-
   const buttons = [
     { label: 'take (T)', onClick: input.take, enabled: hints.canTake },
     { label: 'pass (P)', onClick: input.pass, enabled: hints.canPass },
     { label: 'sort (C)', onClick: input.cycleSortMode, enabled: true },
-    { label: 'new game', onClick: startNewGame, enabled: true },
+    { label: actionLabel, onClick: onAction, enabled: true },
   ];
 
   return (
@@ -165,12 +167,12 @@ export function GameScreen() {
         />
 
         <Talon
-          count={game.view.talonSize}
-          trumpCard={game.view.trumpCard}
+          count={view.talonSize}
+          trumpCard={view.trumpCard}
           x={layout.talon.x}
           y={layout.talon.y}
         />
-        <Discard count={game.view.discardSize} x={layout.discard.x} y={layout.discard.y} />
+        <Discard count={view.discardSize} x={layout.discard.x} y={layout.discard.y} />
 
         <OpponentHand
           cardCount={opponentCardCount}
@@ -180,12 +182,11 @@ export function GameScreen() {
         />
 
         <Table
-          slots={game.view.table}
+          slots={view.table}
           x={layout.table.x}
           y={layout.table.y}
           areaWidth={layout.table.areaWidth}
-          {...(isMyDefense &&
-            !game.isResolving && { focusedAttackIndex: input.focusedAttackIndex })}
+          {...(isMyDefense && !isResolving && { focusedAttackIndex: input.focusedAttackIndex })}
           {...(focusedTargetState && { focusedTargetState })}
         />
 
@@ -228,11 +229,7 @@ export function GameScreen() {
       </Application>
 
       <HudPrompt text={promptText} tone={promptTone} />
-      <EndScreen
-        outcome={game.outcome}
-        localPlayerId={LOCAL_PLAYER_ID}
-        onPlayAgain={startNewGame}
-      />
+      <EndScreen outcome={outcome} localPlayerId={localPlayerId} onPlayAgain={onAction} />
     </div>
   );
 }
