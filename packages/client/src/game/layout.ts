@@ -19,7 +19,8 @@ export interface Layout {
 }
 
 const SIDE_PADDING = 40;
-const TOP_PADDING = 24;
+// Reserved for the HTML banner strip rendered above the canvas.
+const BANNER_STRIP_HEIGHT = 96;
 
 export const computeLayout = (width: number, height: number): Layout => {
   const handAreaWidth = Math.max(CARD_WIDTH * 2, width * 0.7);
@@ -29,9 +30,11 @@ export const computeLayout = (width: number, height: number): Layout => {
   const opponentAreaX = (width - opponentAreaWidth) / 2;
   const tableAreaX = (width - tableAreaWidth) / 2;
 
-  const handY = height - CARD_HEIGHT - 32;
-  const opponentY = TOP_PADDING + 36;
-  const tableY = (handY + opponentY + CARD_HEIGHT) / 2 - CARD_HEIGHT / 2;
+  const handY = height - CARD_HEIGHT - 36;
+  // Opponent hand is hidden in 1v1 (the banner shows the count instead).
+  // Keep the field non-zero so callers don't crash if they read it.
+  const opponentY = BANNER_STRIP_HEIGHT;
+  const tableY = (handY + BANNER_STRIP_HEIGHT + CARD_HEIGHT) / 2 - CARD_HEIGHT / 2;
   const sideY = tableY;
 
   return {
@@ -42,9 +45,9 @@ export const computeLayout = (width: number, height: number): Layout => {
     table: { x: tableAreaX, y: tableY, areaWidth: tableAreaWidth },
     talon: { x: SIDE_PADDING, y: sideY },
     discard: { x: width - SIDE_PADDING - CARD_WIDTH, y: sideY },
-    phaseBadge: { x: width / 2, y: TOP_PADDING + 8 },
-    clockDisplay: { x: width / 2, y: TOP_PADDING + 76 },
-    buttonRow: { x: width - SIDE_PADDING, y: TOP_PADDING },
+    phaseBadge: { x: width / 2, y: BANNER_STRIP_HEIGHT + 4 },
+    clockDisplay: { x: width / 2, y: BANNER_STRIP_HEIGHT + 60 },
+    buttonRow: { x: width - SIDE_PADDING, y: handY - 48 },
     sortFlash: { x: width / 2, y: handY - 36 },
   };
 };

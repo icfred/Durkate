@@ -15,6 +15,8 @@ interface TalonProps {
 
 const STACK_OFFSET = 2;
 const STACK_DEPTH = 4;
+// Negative = trump tucked behind right edge of deck.
+const TRUMP_OVERLAP = 14;
 
 export function Talon({ count, trumpCard, x, y }: TalonProps) {
   const trumpRef = useRef<Container>(null);
@@ -33,13 +35,15 @@ export function Talon({ count, trumpCard, x, y }: TalonProps) {
     g.rect(0, 20, CARD_WIDTH + 12, 2).fill(theme.color.trumpHighlight);
   }, []);
 
+  // Trump rendered first (rotated 90° → visual size CARD_HEIGHT × CARD_WIDTH).
+  // Stack rendered after so it overlaps the trump's left edge.
   return (
     <pixiContainer x={x} y={y}>
       {count > 0 && (
         <pixiContainer
           ref={trumpRef}
-          x={CARD_WIDTH / 2 + 12}
-          y={CARD_HEIGHT / 2 - 2}
+          x={CARD_WIDTH + CARD_HEIGHT / 2 - TRUMP_OVERLAP}
+          y={CARD_HEIGHT / 2}
           angle={90}
           pivot={{ x: CARD_WIDTH / 2, y: CARD_HEIGHT / 2 }}
         >

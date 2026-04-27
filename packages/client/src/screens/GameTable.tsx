@@ -7,9 +7,7 @@ import { useWindowSize } from '../hooks/useWindowSize';
 import { computeLayout } from '../game/layout';
 import { computeHints, reasonCardIllegal, targetStateFor } from '../game/hints';
 import { useSfx } from '../audio/useSfx';
-import { theme } from '../theme';
 import { Hand } from '../pixi/Hand';
-import { OpponentHand } from '../pixi/OpponentHand';
 import { Table } from '../pixi/Table';
 import { Talon } from '../pixi/Talon';
 import { Discard } from '../pixi/Discard';
@@ -21,6 +19,7 @@ import { HudPrompt } from '../ui/HudPrompt';
 import { EndScreen } from '../ui/EndScreen';
 import { RankBadge } from '../ui/RankBadge';
 import { ActionStamp } from '../ui/ActionStamp';
+import { PlayerBanner, type BannerRole } from '../ui/PlayerBanner';
 import { useUserProfile } from '../auth/useUserProfile';
 
 const SORT_LABEL = {
@@ -111,6 +110,25 @@ export function GameTable({
   const opponentCardCount = opponent?.cardCount ?? 0;
   const opponentName = opponent ? (displayNames[opponent.id] ?? 'opponent') : 'opponent';
 
+  const opponentRole: BannerRole = opponent?.isOut
+    ? 'out'
+    : !outcome.ended && opponent?.id === state.attackerId
+      ? 'attacker'
+      : !outcome.ended && opponent?.id === state.defenderId
+        ? 'defender'
+        : 'idle';
+  const localRole: BannerRole = outcome.ended
+    ? outcome.durak === localPlayerId
+      ? 'out'
+      : 'idle'
+    : state.attackerId === localPlayerId
+      ? 'attacker'
+      : state.defenderId === localPlayerId
+        ? 'defender'
+        : 'idle';
+  const localCardCount = view.hand.length;
+  const localName = displayNames[localPlayerId] ?? 'you';
+
   const isMyAttack = !outcome.ended && state.attackerId === localPlayerId;
   const isMyDefense = !outcome.ended && state.defenderId === localPlayerId;
 
@@ -164,6 +182,7 @@ export function GameTable({
 
   return (
     <div style={tableWrapperStyle}>
+      <div style={grainStyle} aria-hidden />
       <div style={canvasLayerStyle}>
         <Application
           width={size.width}
@@ -195,26 +214,6 @@ export function GameTable({
           y={layout.talon.y}
         />
         <Discard count={view.discardSize} x={layout.discard.x} y={layout.discard.y} />
-
-        <OpponentHand
-          cardCount={opponentCardCount}
-          x={layout.opponentHand.x}
-          y={layout.opponentHand.y}
-          areaWidth={layout.opponentHand.areaWidth}
-        />
-        <pixiText
-          text={opponentName.toUpperCase()}
-          x={layout.opponentHand.x + layout.opponentHand.areaWidth / 2}
-          y={layout.opponentHand.y - 16}
-          anchor={0.5}
-          style={{
-            fontSize: 12,
-            fill: theme.color.text,
-            fontFamily: 'Oswald, "Arial Narrow", Impact, sans-serif',
-            fontWeight: '700',
-            letterSpacing: 3,
-          }}
-        />
 
         <Table
           slots={view.table}
@@ -266,6 +265,24 @@ export function GameTable({
         </Application>
       </div>
 
+      <div style={bannerStripStyle}>
+        <PlayerBanner
+          displayName={localName}
+          cardCount={localCardCount}
+          role={localRole}
+          isYou
+          avatar="/sprites/av_kosmonavt.png"
+        />
+        {opponent && (
+          <PlayerBanner
+            displayName={opponentName}
+            cardCount={opponentCardCount}
+            role={opponentRole}
+            avatar="/sprites/av_bear.png"
+          />
+        )}
+      </div>
+
       <HudPrompt text={promptText} tone={promptTone} />
       {profile && (
         <div style={badgeOverlayStyle}>
@@ -289,16 +306,37 @@ const tableWrapperStyle = {
   position: 'absolute' as const,
   inset: 0,
   overflow: 'hidden' as const,
-  // Felt sprite below, radial vignette layered on top, bureau-100 fallback under.
-  background: [
-    'radial-gradient(ellipse at center, rgba(12,13,10,0) 35%, rgba(12,13,10,0.55) 100%)',
-    "url('/sprites/tf_kremlin.png') center/cover no-repeat",
-    'var(--bureau-100)',
-  ].join(', '),
-  imageRendering: 'pixelated' as const,
+  // Felt: radial gradient from desaturated forest into bureau-dark at the
+  // edges. Per design-system mockups (table-hifi). Sprite-based felts are
+  // unlock cosmetics — hooked up later.
+  background:
+    'radial-gradient(ellipse at 50% 45%, #2d4a35 0%, #1f3527 55%, #131410 100%), var(--bureau-100)',
 };
 
 const canvasLayerStyle = {
   position: 'absolute' as const,
   inset: 0,
+};
+
+const bannerStripStyle = {
+  position: 'absolute' as const,
+  top: 12,
+  left: 0,
+  right: 0,
+  display: 'flex' as const,
+  justifyContent: 'center' as const,
+  gap: 16,
+  zIndex: 6,
+  pointerEvents: 'none' as const,
+};
+
+const grainStyle = {
+  position: 'absolute' as const,
+  inset: 0,
+  pointerEvents: 'none' as const,
+  opacity: 0.45,
+  mixBlendMode: 'overlay' as const,
+  backgroundImage:
+    "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.4 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>\")",
+  backgroundSize: '200px 200px',
 };
