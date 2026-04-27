@@ -51,8 +51,8 @@ export function App() {
       </button>
 
       <pre style={{ marginTop: '1rem', background: '#f5f5f5', padding: '0.75rem', fontSize: 13 }}>
-        status:  {status}
-        {'\n'}reply:   {reply ?? '—'}
+        status: {status}
+        {'\n'}reply: {reply ?? '—'}
         {'\n'}latency: {latencyMs !== null ? `${latencyMs.toString()} ms` : '—'}
       </pre>
     </main>
