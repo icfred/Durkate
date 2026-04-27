@@ -29,6 +29,8 @@ coverage/
 .wrangler/
 .firebase/
 firebase-debug.log
+*-firebase-adminsdk-*.json
+service-account*.json
 
 # OS / editor
 .DS_Store
