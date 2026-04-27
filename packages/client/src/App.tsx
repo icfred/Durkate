@@ -1,27 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Application, useExtend } from '@pixi/react';
 import { Container, Graphics, Text } from 'pixi.js';
 import { useLocalGame } from './game/useLocalGame';
-import {
-  CANVAS_HEIGHT,
-  CANVAS_WIDTH,
-  DISCARD_X,
-  DISCARD_Y,
-  HAND_AREA_X,
-  HAND_Y,
-  OPPONENT_HAND_AREA_X,
-  OPPONENT_HAND_Y,
-  TABLE_AREA_X,
-  TABLE_Y,
-  TALON_X,
-  TALON_Y,
-} from './game/layout';
+import { computeLayout } from './game/layout';
 import { Hand } from './pixi/Hand';
 import { OpponentHand } from './pixi/OpponentHand';
 import { Table } from './pixi/Table';
 import { Talon } from './pixi/Talon';
 import { Discard } from './pixi/Discard';
+import { Button } from './pixi/Button';
+import { PhaseBadge } from './pixi/PhaseBadge';
+import { SortFlash } from './pixi/SortFlash';
 import { useGameInput } from './hooks/useGameInput';
+import { useWindowSize } from './hooks/useWindowSize';
 import { computeHints, reasonCardIllegal, targetStateFor } from './game/hints';
 import { HudPrompt } from './ui/HudPrompt';
 import { EndScreen } from './ui/EndScreen';
@@ -29,8 +20,15 @@ import { EndScreen } from './ui/EndScreen';
 const PLAYER_IDS = ['human', 'bot'] as const;
 const LOCAL_PLAYER_ID = 'human';
 
+const SORT_LABEL = {
+  rank: 'sorted by rank',
+  suit: 'sorted by suit',
+  draw: 'sort: draw order',
+} as const;
+
 export function App() {
   useExtend({ Container, Graphics, Text });
+
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1_000_000));
   const game = useLocalGame({
     playerIds: PLAYER_IDS,
@@ -42,23 +40,44 @@ export function App() {
     view: game.view,
     localPlayerId: LOCAL_PLAYER_ID,
     dispatch: game.dispatch,
-    enabled: !game.outcome.ended,
+    enabled: !game.outcome.ended && !game.isResolving,
   });
 
+  const size = useWindowSize();
+  const layout = computeLayout(size.width, size.height);
+
+  const [sortFlash, setSortFlash] = useState<string | null>(null);
+  const [flashKey, setFlashKey] = useState(0);
+  useEffect(() => {
+    setSortFlash(SORT_LABEL[input.sortMode]);
+    setFlashKey((k) => k + 1);
+  }, [input.sortMode]);
+
+  const hints = computeHints(game.state, LOCAL_PLAYER_ID);
   const opponent = game.view.opponents[0];
   const opponentCardCount = opponent?.cardCount ?? 0;
 
-  const hints = computeHints(game.state, LOCAL_PLAYER_ID);
-
   const isMyAttack = !game.outcome.ended && game.state.attackerId === LOCAL_PLAYER_ID;
   const isMyDefense = !game.outcome.ended && game.state.defenderId === LOCAL_PLAYER_ID;
-  const phase = game.outcome.ended
-    ? 'ended'
-    : isMyAttack && game.view.table.length === 0
-      ? 'your attack'
-      : isMyDefense
-        ? 'your defense'
-        : 'waiting…';
+
+  const phaseText = game.isResolving
+    ? 'ROUND END'
+    : game.outcome.ended
+      ? 'GAME OVER'
+      : isMyAttack && game.view.table.length === 0
+        ? 'YOUR ATTACK'
+        : isMyDefense
+          ? 'YOUR DEFENSE'
+          : isMyAttack
+            ? 'YOUR THROW-IN'
+            : 'OPPONENT';
+  const phaseAccent: 'you' | 'opponent' | 'neutral' = game.isResolving
+    ? 'neutral'
+    : game.outcome.ended
+      ? 'neutral'
+      : isMyAttack || isMyDefense
+        ? 'you'
+        : 'opponent';
 
   const focusCard =
     input.selectedIndex !== null
@@ -82,121 +101,122 @@ export function App() {
   const promptText = hoveredReason ?? hints.stuckPrompt;
   const promptTone: 'neutral' | 'warn' = hoveredReason ? 'warn' : 'neutral';
 
+  const buttons = [
+    { label: 'take (T)', onClick: input.take, enabled: hints.canTake },
+    { label: 'pass (P)', onClick: input.pass, enabled: hints.canPass },
+    { label: 'sort (C)', onClick: input.cycleSortMode, enabled: true },
+    {
+      label: 'new game',
+      onClick: () => {
+        const next = Math.floor(Math.random() * 1_000_000);
+        setSeed(next);
+        game.reset(next);
+      },
+      enabled: true,
+    },
+  ];
+  const BUTTON_WIDTH = 110;
+  const BUTTON_GAP = 8;
+
   return (
-    <main
+    <div
       style={{
-        fontFamily: 'system-ui, sans-serif',
         background: '#0e0e14',
         color: '#ddd',
-        minHeight: '100vh',
-        padding: '1rem',
+        width: '100vw',
+        height: '100vh',
+        margin: 0,
+        overflow: 'hidden',
+        position: 'relative',
       }}
     >
-      <div style={{ maxWidth: CANVAS_WIDTH, margin: '0 auto' }}>
-        <header
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'baseline',
-            marginBottom: 12,
-            gap: 16,
+      <Application
+        width={size.width}
+        height={size.height}
+        background={0x16161e}
+        antialias
+        resolution={window.devicePixelRatio || 1}
+        autoDensity
+      >
+        <PhaseBadge
+          text={phaseText}
+          x={layout.phaseBadge.x}
+          y={layout.phaseBadge.y}
+          accent={phaseAccent}
+        />
+
+        <Talon
+          count={game.view.talonSize}
+          trumpCard={game.view.trumpCard}
+          x={layout.talon.x}
+          y={layout.talon.y}
+        />
+        <Discard count={game.view.discardSize} x={layout.discard.x} y={layout.discard.y} />
+
+        <OpponentHand
+          cardCount={opponentCardCount}
+          x={layout.opponentHand.x}
+          y={layout.opponentHand.y}
+          areaWidth={layout.opponentHand.areaWidth}
+        />
+
+        <Table
+          slots={game.view.table}
+          x={layout.table.x}
+          y={layout.table.y}
+          areaWidth={layout.table.areaWidth}
+          {...(isMyDefense &&
+            !game.isResolving && { focusedAttackIndex: input.focusedAttackIndex })}
+          {...(focusedTargetState && { focusedTargetState })}
+        />
+
+        <Hand
+          cards={input.displayedHand}
+          x={layout.hand.x}
+          y={layout.hand.y}
+          areaWidth={layout.hand.areaWidth}
+          {...(input.selectedIndex !== null && { selectedIndex: input.selectedIndex })}
+          {...(input.hoveredIndex !== null && { hoveredIndex: input.hoveredIndex })}
+          legalCardKeys={hints.legalCardKeys}
+          onCardClick={(i) => {
+            if (input.selectedIndex === i) {
+              input.commit();
+            } else {
+              input.selectCard(i);
+            }
           }}
-        >
-          <div>
-            <h1 style={{ margin: 0, fontSize: 22 }}>durak</h1>
-            <p style={{ color: '#888', fontSize: 13, marginTop: 4, marginBottom: 0 }}>
-              you vs random-bot · trump {game.view.trump} · {phase} · sort: {input.sortMode}
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" onClick={input.take} disabled={!hints.canTake} style={btnStyle}>
-              take (T)
-            </button>
-            <button type="button" onClick={input.pass} disabled={!hints.canPass} style={btnStyle}>
-              pass (P)
-            </button>
-            <button type="button" onClick={input.cycleSortMode} style={btnStyle}>
-              sort (C)
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const next = Math.floor(Math.random() * 1_000_000);
-                setSeed(next);
-                game.reset(next);
-              }}
-              style={btnStyle}
-            >
-              new game
-            </button>
-          </div>
-        </header>
+          onCardHover={input.setHoveredIndex}
+        />
 
-        <div style={{ position: 'relative' }}>
-          <Application width={CANVAS_WIDTH} height={CANVAS_HEIGHT} background={0x16161e} antialias>
-            <OpponentHand
-              cardCount={opponentCardCount}
-              x={OPPONENT_HAND_AREA_X}
-              y={OPPONENT_HAND_Y}
-            />
-            <Talon
-              count={game.view.talonSize}
-              trumpCard={game.view.trumpCard}
-              x={TALON_X}
-              y={TALON_Y}
-            />
-            <Discard count={game.view.discardSize} x={DISCARD_X} y={DISCARD_Y} />
-            <Table
-              slots={game.view.table}
-              x={TABLE_AREA_X}
-              y={TABLE_Y}
-              {...(isMyDefense && { focusedAttackIndex: input.focusedAttackIndex })}
-              {...(focusedTargetState && { focusedTargetState })}
-            />
-            <Hand
-              cards={input.displayedHand}
-              x={HAND_AREA_X}
-              y={HAND_Y}
-              {...(input.selectedIndex !== null && { selectedIndex: input.selectedIndex })}
-              {...(input.hoveredIndex !== null && { hoveredIndex: input.hoveredIndex })}
-              legalCardKeys={hints.legalCardKeys}
-              onCardClick={(i) => {
-                if (input.selectedIndex === i) {
-                  input.commit();
-                } else {
-                  input.selectCard(i);
-                }
-              }}
-              onCardHover={input.setHoveredIndex}
-            />
-          </Application>
-          <HudPrompt text={promptText} tone={promptTone} />
-          <EndScreen
-            outcome={game.outcome}
-            localPlayerId={LOCAL_PLAYER_ID}
-            onPlayAgain={() => {
-              const next = Math.floor(Math.random() * 1_000_000);
-              setSeed(next);
-              game.reset(next);
-            }}
+        <SortFlash
+          key={flashKey}
+          message={sortFlash}
+          x={layout.sortFlash.x}
+          y={layout.sortFlash.y}
+        />
+
+        {buttons.map((b, i) => (
+          <Button
+            key={b.label}
+            label={b.label}
+            x={layout.buttonRow.x - (buttons.length - i) * (BUTTON_WIDTH + BUTTON_GAP) + BUTTON_GAP}
+            y={layout.buttonRow.y}
+            enabled={b.enabled}
+            onClick={b.onClick}
           />
-        </div>
+        ))}
+      </Application>
 
-        <footer style={{ marginTop: 12, fontSize: 12, color: '#666' }}>
-          ←/→ select card · ↑/↓ pick attack to defend · enter/space commit · C sort · T take · P
-          pass · esc deselect
-        </footer>
-      </div>
-    </main>
+      <HudPrompt text={promptText} tone={promptTone} />
+      <EndScreen
+        outcome={game.outcome}
+        localPlayerId={LOCAL_PLAYER_ID}
+        onPlayAgain={() => {
+          const next = Math.floor(Math.random() * 1_000_000);
+          setSeed(next);
+          game.reset(next);
+        }}
+      />
+    </div>
   );
 }
-
-const btnStyle: React.CSSProperties = {
-  padding: '0.4rem 0.9rem',
-  background: '#2a2a40',
-  color: '#ddd',
-  border: '1px solid #404060',
-  borderRadius: 4,
-  cursor: 'pointer',
-  fontSize: 13,
-};

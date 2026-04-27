@@ -1,4 +1,4 @@
-import { fanPositions, HAND_AREA_WIDTH } from '../game/layout';
+import { fanPositions } from '../game/layout';
 import type { Card as CardData } from '@durak/shared';
 import { Card } from './Card';
 import { usePulseAlpha } from '../hooks/usePulseAlpha';
@@ -9,6 +9,7 @@ interface HandProps {
   readonly cards: readonly CardData[];
   readonly x: number;
   readonly y: number;
+  readonly areaWidth: number;
   readonly selectedIndex?: number;
   readonly hoveredIndex?: number;
   readonly legalCardKeys?: ReadonlySet<string>;
@@ -20,13 +21,14 @@ export function Hand({
   cards,
   x,
   y,
+  areaWidth,
   selectedIndex,
   hoveredIndex,
   legalCardKeys,
   onCardClick,
   onCardHover,
 }: HandProps) {
-  const positions = fanPositions(cards.length, HAND_AREA_WIDTH);
+  const positions = fanPositions(cards.length, areaWidth);
   const pulseAlpha = usePulseAlpha(1000, 0.88, 1.0);
 
   return (

@@ -1,14 +1,15 @@
-import { fanPositions, OPPONENT_HAND_AREA_WIDTH } from '../game/layout';
+import { fanPositions } from '../game/layout';
 import { Card } from './Card';
 
 interface OpponentHandProps {
   readonly cardCount: number;
   readonly x: number;
   readonly y: number;
+  readonly areaWidth: number;
 }
 
-export function OpponentHand({ cardCount, x, y }: OpponentHandProps) {
-  const positions = fanPositions(cardCount, OPPONENT_HAND_AREA_WIDTH);
+export function OpponentHand({ cardCount, x, y, areaWidth }: OpponentHandProps) {
+  const positions = fanPositions(cardCount, areaWidth);
   return (
     <pixiContainer x={x} y={y}>
       {positions.map((pos, i) => (

@@ -168,6 +168,42 @@ const endRoundTake = (state: GameState): GameState => {
 };
 
 /**
+ * Apply a move's immediate effect WITHOUT resolving the round (no discard, no refill,
+ * no rotation). For round-ending moves this returns the "frozen" state right before
+ * resolution — useful for UI transitions that want to display the pre-resolution table
+ * for a beat before the cards disappear.
+ *
+ * For 'take', the preview is the unchanged state (the table is still there; resolution
+ * is what moves it to the defender's hand).
+ */
+export const previewMove = (state: GameState, move: Move): GameState => {
+  if (!isLegalMove(state, move)) {
+    throw new IllegalMoveError(move, `not legal in current state`);
+  }
+  switch (move.type) {
+    case 'attack':
+    case 'throw-in': {
+      const hands = removeCardFromHand(state.hands, move.playerId, move.card);
+      const table = [...state.table, { attack: move.card }];
+      return { ...state, hands, table };
+    }
+    case 'defend': {
+      const hands = removeCardFromHand(state.hands, move.playerId, move.card);
+      const table = state.table.map((slot, idx) =>
+        idx === move.attackIndex ? { ...slot, defense: move.card } : slot,
+      );
+      return { ...state, hands, table };
+    }
+    case 'pass': {
+      return { ...state, passedPlayers: [...state.passedPlayers, move.playerId] };
+    }
+    case 'take': {
+      return state;
+    }
+  }
+};
+
+/**
  * Apply a move to a game state. Pure: input is never mutated.
  *
  * On a round-end transition (defender takes, or all attacks defended + all attackers passed):

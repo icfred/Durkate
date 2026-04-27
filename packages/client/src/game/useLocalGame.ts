@@ -3,6 +3,7 @@ import {
   applyMove,
   createGame,
   getOutcome,
+  previewMove,
   seededRng,
   viewFor,
   type GameState,
@@ -20,6 +21,7 @@ interface UseLocalGameOptions {
   readonly seed: number;
   readonly botDelayMinMs?: number;
   readonly botDelayMaxMs?: number;
+  readonly roundEndDelayMs?: number;
 }
 
 export interface UseLocalGameResult {
@@ -28,10 +30,12 @@ export interface UseLocalGameResult {
   readonly outcome: Outcome;
   readonly dispatch: (move: Move) => void;
   readonly reset: (newSeed?: number) => void;
+  readonly isResolving: boolean;
 }
 
 const DEFAULT_BOT_DELAY_MIN = 250;
 const DEFAULT_BOT_DELAY_MAX = 500;
+const DEFAULT_ROUND_END_DELAY = 600;
 
 export const useLocalGame = (opts: UseLocalGameOptions): UseLocalGameResult => {
   const {
@@ -40,61 +44,117 @@ export const useLocalGame = (opts: UseLocalGameOptions): UseLocalGameResult => {
     seed,
     botDelayMinMs = DEFAULT_BOT_DELAY_MIN,
     botDelayMaxMs = DEFAULT_BOT_DELAY_MAX,
+    roundEndDelayMs = DEFAULT_ROUND_END_DELAY,
   } = opts;
 
-  const [state, setState] = useState<GameState>(() => createGame({ playerIds, seed }));
+  const [committed, setCommitted] = useState<GameState>(() => createGame({ playerIds, seed }));
+  const [pendingResolution, setPendingResolution] = useState<GameState | null>(null);
   const rngRef = useRef<Rng>(seededRng(seed * 31 + 7));
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const botTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const resolutionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const clearPendingBot = useCallback(() => {
-    if (timeoutRef.current !== null) {
-      clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
+  const clearBotTimer = useCallback(() => {
+    if (botTimerRef.current !== null) {
+      clearTimeout(botTimerRef.current);
+      botTimerRef.current = null;
+    }
+  }, []);
+  const clearResolutionTimer = useCallback(() => {
+    if (resolutionTimerRef.current !== null) {
+      clearTimeout(resolutionTimerRef.current);
+      resolutionTimerRef.current = null;
     }
   }, []);
 
-  const dispatch = useCallback((move: Move) => {
-    setState((s) => applyMove(s, move));
-  }, []);
+  const dispatch = useCallback(
+    (move: Move) => {
+      // Block during round-end transition.
+      if (pendingResolution !== null) return;
+      const final = applyMove(committed, move);
+      const preview = previewMove(committed, move);
+      // Round-ending: pre-table non-empty AND post-table empty.
+      if (committed.table.length > 0 && final.table.length === 0) {
+        setPendingResolution(preview);
+        resolutionTimerRef.current = setTimeout(() => {
+          resolutionTimerRef.current = null;
+          setPendingResolution(null);
+          setCommitted(final);
+        }, roundEndDelayMs);
+      } else if (move.type === 'take') {
+        // 'take' is special: pre-table non-empty (always), post-table empty (resolved).
+        // Same pause treatment.
+        setPendingResolution(preview);
+        resolutionTimerRef.current = setTimeout(() => {
+          resolutionTimerRef.current = null;
+          setPendingResolution(null);
+          setCommitted(final);
+        }, roundEndDelayMs);
+      } else {
+        setCommitted(final);
+      }
+    },
+    [committed, pendingResolution, roundEndDelayMs],
+  );
 
   const reset = useCallback(
     (newSeed?: number) => {
       const next = newSeed ?? seed + 1;
-      clearPendingBot();
+      clearBotTimer();
+      clearResolutionTimer();
+      setPendingResolution(null);
       rngRef.current = seededRng(next * 31 + 7);
-      setState(createGame({ playerIds, seed: next }));
+      setCommitted(createGame({ playerIds, seed: next }));
     },
-    [playerIds, seed, clearPendingBot],
+    [playerIds, seed, clearBotTimer, clearResolutionTimer],
   );
 
-  // Bot tick: when it's a non-local player's turn, schedule a random legal move.
+  // Bot tick: only when not in transition.
   useEffect(() => {
-    if (getOutcome(state).ended) return;
-
-    const botId = findBotToAct(state, localPlayerId);
+    if (pendingResolution !== null) return;
+    if (getOutcome(committed).ended) return;
+    const botId = findBotToAct(committed, localPlayerId);
     if (!botId) return;
-
     const span = Math.max(0, botDelayMaxMs - botDelayMinMs);
     const delay = botDelayMinMs + Math.floor(rngRef.current.next() * span);
-
-    timeoutRef.current = setTimeout(() => {
-      timeoutRef.current = null;
-      setState((current) => {
-        if (getOutcome(current).ended) return current;
-        const move = pickRandomMove(current, botId, rngRef.current);
-        if (!move) return current;
-        return applyMove(current, move);
-      });
+    botTimerRef.current = setTimeout(() => {
+      botTimerRef.current = null;
+      // Use the latest committed state in case it changed; pickRandomMove + dispatch via the same mechanism.
+      const move = pickRandomMove(committed, botId, rngRef.current);
+      if (!move) return;
+      dispatch(move);
     }, delay);
-
-    return clearPendingBot;
-  }, [state, localPlayerId, botDelayMinMs, botDelayMaxMs, clearPendingBot]);
+    return clearBotTimer;
+  }, [
+    committed,
+    pendingResolution,
+    localPlayerId,
+    botDelayMinMs,
+    botDelayMaxMs,
+    dispatch,
+    clearBotTimer,
+  ]);
 
   // Cleanup on unmount.
-  useEffect(() => clearPendingBot, [clearPendingBot]);
+  useEffect(
+    () => () => {
+      clearBotTimer();
+      clearResolutionTimer();
+    },
+    [clearBotTimer, clearResolutionTimer],
+  );
 
-  const view = useMemo(() => viewFor(state, localPlayerId), [state, localPlayerId]);
-  const outcome = useMemo(() => getOutcome(state), [state]);
+  // What to render: the pending pre-resolution snapshot during transitions, the
+  // committed (final, post-resolution) state otherwise.
+  const visible = pendingResolution ?? committed;
+  const view = useMemo(() => viewFor(visible, localPlayerId), [visible, localPlayerId]);
+  const outcome = useMemo(() => getOutcome(committed), [committed]);
 
-  return { state, view, outcome, dispatch, reset };
+  return {
+    state: visible,
+    view,
+    outcome,
+    dispatch,
+    reset,
+    isResolving: pendingResolution !== null,
+  };
 };

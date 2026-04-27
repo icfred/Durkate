@@ -1,11 +1,5 @@
 import { CARD_WIDTH, Card as CardSprite } from './Card';
-import {
-  DEFENSE_OFFSET_X,
-  DEFENSE_OFFSET_Y,
-  fanPositions,
-  TABLE_AREA_WIDTH,
-  TABLE_SLOT_GAP,
-} from '../game/layout';
+import { DEFENSE_OFFSET_X, DEFENSE_OFFSET_Y, fanPositions, TABLE_SLOT_GAP } from '../game/layout';
 import type { TableSlot } from '@durak/shared';
 
 const OUTLINE_BEATS = 0x4caf50;
@@ -15,13 +9,21 @@ interface TableProps {
   readonly slots: readonly TableSlot[];
   readonly x: number;
   readonly y: number;
+  readonly areaWidth: number;
   readonly focusedAttackIndex?: number;
   readonly focusedTargetState?: 'beats' | 'fails' | null;
 }
 
-export function Table({ slots, x, y, focusedAttackIndex, focusedTargetState }: TableProps) {
+export function Table({
+  slots,
+  x,
+  y,
+  areaWidth,
+  focusedAttackIndex,
+  focusedTargetState,
+}: TableProps) {
   const slotWidth = CARD_WIDTH + TABLE_SLOT_GAP;
-  const totalWidth = Math.min(TABLE_AREA_WIDTH, slots.length * slotWidth);
+  const totalWidth = Math.min(areaWidth, slots.length * slotWidth);
   const positions = fanPositions(slots.length, totalWidth);
 
   return (

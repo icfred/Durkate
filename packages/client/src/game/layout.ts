@@ -1,37 +1,56 @@
-import { CARD_WIDTH, CARD_HEIGHT } from '../pixi/Card';
+import { CARD_HEIGHT, CARD_WIDTH } from '../pixi/Card';
 
-export const CANVAS_WIDTH = 1280;
-export const CANVAS_HEIGHT = 720;
-
-export const HAND_Y = CANVAS_HEIGHT - CARD_HEIGHT - 30;
-export const HAND_AREA_WIDTH = 800;
-export const HAND_AREA_X = (CANVAS_WIDTH - HAND_AREA_WIDTH) / 2;
-
-export const OPPONENT_HAND_Y = 20;
-export const OPPONENT_HAND_AREA_WIDTH = 600;
-export const OPPONENT_HAND_AREA_X = (CANVAS_WIDTH - OPPONENT_HAND_AREA_WIDTH) / 2;
-
-export const TABLE_Y = 240;
-export const TABLE_AREA_WIDTH = 720;
-export const TABLE_AREA_X = (CANVAS_WIDTH - TABLE_AREA_WIDTH) / 2;
 export const TABLE_SLOT_GAP = 12;
 export const DEFENSE_OFFSET_X = 20;
 export const DEFENSE_OFFSET_Y = 20;
 
-export const TALON_X = 40;
-export const TALON_Y = 200;
+export interface Layout {
+  readonly width: number;
+  readonly height: number;
+  readonly hand: { x: number; y: number; areaWidth: number };
+  readonly opponentHand: { x: number; y: number; areaWidth: number };
+  readonly table: { x: number; y: number; areaWidth: number };
+  readonly talon: { x: number; y: number };
+  readonly discard: { x: number; y: number };
+  readonly phaseBadge: { x: number; y: number };
+  readonly buttonRow: { x: number; y: number };
+  readonly sortFlash: { x: number; y: number };
+}
 
-export const DISCARD_X = CANVAS_WIDTH - CARD_WIDTH - 60;
-export const DISCARD_Y = 200;
+const SIDE_PADDING = 40;
+const TOP_PADDING = 24;
+
+export const computeLayout = (width: number, height: number): Layout => {
+  const handAreaWidth = Math.max(CARD_WIDTH * 2, width * 0.7);
+  const opponentAreaWidth = Math.max(CARD_WIDTH * 2, width * 0.5);
+  const tableAreaWidth = Math.max(CARD_WIDTH * 2, width * 0.6);
+  const handAreaX = (width - handAreaWidth) / 2;
+  const opponentAreaX = (width - opponentAreaWidth) / 2;
+  const tableAreaX = (width - tableAreaWidth) / 2;
+
+  const handY = height - CARD_HEIGHT - 32;
+  const opponentY = TOP_PADDING + 36;
+  const tableY = (handY + opponentY + CARD_HEIGHT) / 2 - CARD_HEIGHT / 2;
+  const sideY = tableY;
+
+  return {
+    width,
+    height,
+    hand: { x: handAreaX, y: handY, areaWidth: handAreaWidth },
+    opponentHand: { x: opponentAreaX, y: opponentY, areaWidth: opponentAreaWidth },
+    table: { x: tableAreaX, y: tableY, areaWidth: tableAreaWidth },
+    talon: { x: SIDE_PADDING, y: sideY },
+    discard: { x: width - SIDE_PADDING - CARD_WIDTH, y: sideY },
+    phaseBadge: { x: width / 2, y: TOP_PADDING + 8 },
+    buttonRow: { x: width - SIDE_PADDING, y: TOP_PADDING },
+    sortFlash: { x: width / 2, y: handY - 36 },
+  };
+};
 
 export interface FanPosition {
   readonly x: number;
 }
 
-/**
- * Distribute `count` cards across `totalWidth`, centered, with overlap when needed.
- * Returns the x-offset for each card relative to the area's left edge.
- */
 export const fanPositions = (
   count: number,
   totalWidth: number,
