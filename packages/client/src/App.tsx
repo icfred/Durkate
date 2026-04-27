@@ -8,6 +8,7 @@ import { MenuScreen } from './screens/MenuScreen';
 import { PracticeScreen } from './screens/PracticeScreen';
 import { NetworkedGameScreen } from './screens/NetworkedGameScreen';
 import { CatalogueScreen } from './screens/CatalogueScreen';
+import { LootboxScreen } from './screens/LootboxScreen';
 import { EarningsProvider, useEarnings } from './ui/EarningsToast';
 import { DevPanelProvider } from './ui/DevPanel';
 import { postDailyTopup } from './economy/api';
@@ -16,7 +17,8 @@ type Route =
   | { readonly type: 'menu' }
   | { readonly type: 'practice' }
   | { readonly type: 'networked'; readonly matchId: string }
-  | { readonly type: 'catalogue' };
+  | { readonly type: 'catalogue' }
+  | { readonly type: 'lootbox' };
 
 function Routed() {
   const auth = useAuth();
@@ -66,6 +68,9 @@ function Routed() {
           onCatalogue={() => {
             setRoute({ type: 'catalogue' });
           }}
+          onLootbox={() => {
+            setRoute({ type: 'lootbox' });
+          }}
         />
       );
     case 'practice':
@@ -74,6 +79,8 @@ function Routed() {
       return <NetworkedGameScreen matchId={route.matchId} onExit={goMenu} />;
     case 'catalogue':
       return <CatalogueScreen onExit={goMenu} />;
+    case 'lootbox':
+      return <LootboxScreen onExit={goMenu} />;
   }
 }
 
