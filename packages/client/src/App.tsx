@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Application } from '@pixi/react';
-import './pixi/setup';
+import { Application, useExtend } from '@pixi/react';
+import { Container, Graphics, Text } from 'pixi.js';
 import { useLocalGame } from './game/useLocalGame';
 import {
   CANVAS_HEIGHT,
@@ -30,6 +30,7 @@ const PLAYER_IDS = ['human', 'bot'] as const;
 const LOCAL_PLAYER_ID = 'human';
 
 export function App() {
+  useExtend({ Container, Graphics, Text });
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1_000_000));
   const game = useLocalGame({
     playerIds: PLAYER_IDS,
