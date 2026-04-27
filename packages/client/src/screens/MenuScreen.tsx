@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { signOut } from 'firebase/auth';
 import { useAuth } from '../auth/useAuth';
+import { useUserProfile } from '../auth/useUserProfile';
 import { getFirebaseAuth } from '../auth/firebase';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -36,6 +37,9 @@ interface MenuScreenProps {
 
 export function MenuScreen({ onPractice, onHost, onJoin, onSignIn }: MenuScreenProps) {
   const auth = useAuth();
+  const { profile, updateDisplayName } = useUserProfile();
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
   const [joinCode, setJoinCode] = useState('');
   const [lobbies, setLobbies] = useState<Lobby[]>([]);
   const [lobbyError, setLobbyError] = useState<string | null>(null);
@@ -77,9 +81,42 @@ export function MenuScreen({ onPractice, onHost, onJoin, onSignIn }: MenuScreenP
         <div style={authRowStyle}>
           {auth.status === 'authenticated' && auth.user ? (
             <>
-              <span style={{ color: '#aaa', fontSize: 13 }}>
-                {auth.user.displayName ?? auth.user.email ?? 'signed in'}
-              </span>
+              {editingName ? (
+                <input
+                  type="text"
+                  value={nameDraft}
+                  onChange={(e) => {
+                    setNameDraft(e.target.value);
+                  }}
+                  onBlur={() => {
+                    void updateDisplayName(nameDraft);
+                    setEditingName(false);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      void updateDisplayName(nameDraft);
+                      setEditingName(false);
+                    } else if (e.key === 'Escape') {
+                      setEditingName(false);
+                    }
+                  }}
+                  autoFocus
+                  maxLength={32}
+                  style={nameInputStyle}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNameDraft(profile?.displayName ?? '');
+                    setEditingName(true);
+                  }}
+                  style={nameButtonStyle}
+                  title="click to edit display name"
+                >
+                  {profile?.displayName ?? auth.user.email ?? '…'}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -310,4 +347,24 @@ const signLinkStyle: CSSProperties = {
   fontSize: 13,
   textDecoration: 'underline',
   padding: 0,
+};
+
+const nameButtonStyle: CSSProperties = {
+  background: 'transparent',
+  color: '#ddd',
+  border: '1px dashed transparent',
+  cursor: 'pointer',
+  fontSize: 13,
+  padding: '2px 6px',
+  borderRadius: 3,
+};
+
+const nameInputStyle: CSSProperties = {
+  background: '#1d1d28',
+  color: '#ddd',
+  border: '1px solid #404060',
+  borderRadius: 3,
+  fontSize: 13,
+  padding: '2px 6px',
+  width: 160,
 };
