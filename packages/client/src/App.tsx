@@ -8,6 +8,7 @@ import { MenuScreen } from './screens/MenuScreen';
 import { PracticeScreen } from './screens/PracticeScreen';
 import { NetworkedGameScreen } from './screens/NetworkedGameScreen';
 import { EarningsProvider, useEarnings } from './ui/EarningsToast';
+import { DevPanelProvider } from './ui/DevPanel';
 import { postDailyTopup } from './economy/api';
 
 type Route =
@@ -112,7 +113,9 @@ export function App() {
   return (
     <AuthProvider>
       <EarningsProvider>
-        <Routed />
+        <DevPanelProvider>
+          <Routed />
+        </DevPanelProvider>
       </EarningsProvider>
     </AuthProvider>
   );

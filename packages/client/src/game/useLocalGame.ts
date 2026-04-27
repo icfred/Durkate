@@ -32,6 +32,13 @@ export interface RoundEvent {
   readonly key: number;
 }
 
+export interface DevControls {
+  readonly autoPlay: boolean;
+  readonly setAutoPlay: (on: boolean) => void;
+  readonly forceEnd: (localWins: boolean) => void;
+  readonly triggerRoundEvent: (type: RoundEvent['type']) => void;
+}
+
 export interface UseLocalGameResult {
   readonly state: GameState;
   readonly view: PlayerView;
@@ -40,6 +47,7 @@ export interface UseLocalGameResult {
   readonly reset: (newSeed?: number) => void;
   readonly isResolving: boolean;
   readonly roundEvent: RoundEvent | null;
+  readonly dev: DevControls;
 }
 
 const DEFAULT_BOT_DELAY_MIN = 250;
@@ -60,6 +68,7 @@ export const useLocalGame = (opts: UseLocalGameOptions): UseLocalGameResult => {
   const [committed, setCommitted] = useState<GameState>(() => createGame({ playerIds, seed }));
   const [pendingResolution, setPendingResolution] = useState<GameState | null>(null);
   const [roundEvent, setRoundEvent] = useState<RoundEvent | null>(null);
+  const [autoPlay, setAutoPlay] = useState(false);
   const rngRef = useRef<Rng>(seededRng(seed * 31 + 7));
   const botTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resolutionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -120,14 +129,17 @@ export const useLocalGame = (opts: UseLocalGameOptions): UseLocalGameResult => {
     [playerIds, seed, clearBotTimer, clearResolutionTimer],
   );
 
-  // Bot tick: only when not in transition.
+  // Bot tick: only when not in transition. Auto-play makes the local player
+  // a bot too, with delays clamped to ~30ms so a full game runs in seconds.
   useEffect(() => {
     if (pendingResolution !== null) return;
     if (getOutcome(committed).ended) return;
-    const botId = findBotToAct(committed, localPlayerId);
+    const botId = findBotToAct(committed, localPlayerId, autoPlay);
     if (!botId) return;
-    const span = Math.max(0, botDelayMaxMs - botDelayMinMs);
-    const delay = botDelayMinMs + Math.floor(rngRef.current.next() * span);
+    const minMs = autoPlay ? 30 : botDelayMinMs;
+    const maxMs = autoPlay ? 60 : botDelayMaxMs;
+    const span = Math.max(0, maxMs - minMs);
+    const delay = minMs + Math.floor(rngRef.current.next() * span);
     botTimerRef.current = setTimeout(() => {
       botTimerRef.current = null;
       const move = pickBotMove(committed, botId, difficulty, rngRef.current);
@@ -142,6 +154,7 @@ export const useLocalGame = (opts: UseLocalGameOptions): UseLocalGameResult => {
     difficulty,
     botDelayMinMs,
     botDelayMaxMs,
+    autoPlay,
     dispatch,
     clearBotTimer,
   ]);
@@ -153,6 +166,34 @@ export const useLocalGame = (opts: UseLocalGameOptions): UseLocalGameResult => {
       clearResolutionTimer();
     },
     [clearBotTimer, clearResolutionTimer],
+  );
+
+  const forceEnd = useCallback(
+    (localWins: boolean) => {
+      clearBotTimer();
+      clearResolutionTimer();
+      setPendingResolution(null);
+      // Per `getOutcome`: durak == sole active player. Active = playerIds NOT in outOrder.
+      // localWins → put local in outOrder so opponent is durak.
+      // !localWins → put opponent in outOrder so local is durak.
+      const winnerIds = localWins
+        ? [localPlayerId]
+        : committed.playerIds.filter((p) => p !== localPlayerId);
+      setCommitted({
+        ...committed,
+        outOrder: winnerIds,
+      });
+    },
+    [committed, localPlayerId, clearBotTimer, clearResolutionTimer],
+  );
+
+  const triggerRoundEvent = useCallback((type: RoundEvent['type']) => {
+    setRoundEvent((prev) => ({ type, key: (prev?.key ?? 0) + 1 }));
+  }, []);
+
+  const dev = useMemo<DevControls>(
+    () => ({ autoPlay, setAutoPlay, forceEnd, triggerRoundEvent }),
+    [autoPlay, forceEnd, triggerRoundEvent],
   );
 
   // What to render: the pending pre-resolution snapshot during transitions, the
@@ -169,5 +210,6 @@ export const useLocalGame = (opts: UseLocalGameOptions): UseLocalGameResult => {
     reset,
     isResolving: pendingResolution !== null,
     roundEvent,
+    dev,
   };
 };

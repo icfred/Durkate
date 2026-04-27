@@ -164,16 +164,15 @@ export function GameTable({
 
   return (
     <div style={tableWrapperStyle}>
-      <div style={feltStyle} />
-      <div style={feltVignetteStyle} />
-      <Application
-        width={size.width}
-        height={size.height}
-        backgroundAlpha={0}
-        antialias
-        resolution={window.devicePixelRatio || 1}
-        autoDensity
-      >
+      <div style={canvasLayerStyle}>
+        <Application
+          width={size.width}
+          height={size.height}
+          backgroundAlpha={0}
+          antialias
+          resolution={window.devicePixelRatio || 1}
+          autoDensity
+        >
         <PhaseBadge
           text={phaseText}
           x={layout.phaseBadge.x}
@@ -264,7 +263,8 @@ export function GameTable({
             onClick={b.onClick}
           />
         ))}
-      </Application>
+        </Application>
+      </div>
 
       <HudPrompt text={promptText} tone={promptTone} />
       {profile && (
@@ -289,22 +289,16 @@ const tableWrapperStyle = {
   position: 'absolute' as const,
   inset: 0,
   overflow: 'hidden' as const,
-  background: 'var(--bureau-100)',
-};
-
-const feltStyle = {
-  position: 'absolute' as const,
-  inset: 0,
-  background: "url('/sprites/tf_kremlin.png') center/cover no-repeat",
+  // Felt sprite below, radial vignette layered on top, bureau-100 fallback under.
+  background: [
+    'radial-gradient(ellipse at center, rgba(12,13,10,0) 35%, rgba(12,13,10,0.55) 100%)',
+    "url('/sprites/tf_kremlin.png') center/cover no-repeat",
+    'var(--bureau-100)',
+  ].join(', '),
   imageRendering: 'pixelated' as const,
-  opacity: 0.85,
-  pointerEvents: 'none' as const,
 };
 
-const feltVignetteStyle = {
+const canvasLayerStyle = {
   position: 'absolute' as const,
   inset: 0,
-  background:
-    'radial-gradient(ellipse at center, rgba(12,13,10,0) 30%, rgba(12,13,10,0.6) 100%)',
-  pointerEvents: 'none' as const,
 };

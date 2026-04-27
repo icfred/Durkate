@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalGame } from '../game/useLocalGame';
 import { useDifficulty } from '../game/useDifficulty';
 import { GameTable } from './GameTable';
 import { postAwardMatch } from '../economy/api';
 import { useEarnings } from '../ui/EarningsToast';
+import { useDevGameRegistration } from '../ui/DevPanel';
 
 const PLAYER_IDS = ['human', 'bot'] as const;
 const LOCAL_PLAYER_ID = 'human';
@@ -38,6 +39,17 @@ export function PracticeScreen({ onExit }: PracticeScreenProps) {
       });
   }, [game.outcome, seed, earnings]);
 
+  const resetWithFreshSeed = useCallback(() => {
+    const next = Math.floor(Math.random() * 1_000_000);
+    setSeed(next);
+    game.reset(next);
+    awardedSeedRef.current = null;
+  }, [game]);
+
+  useDevGameRegistration(
+    useMemo(() => ({ dev: game.dev, onReset: resetWithFreshSeed }), [game.dev, resetWithFreshSeed]),
+  );
+
   return (
     <GameTable
       state={game.state}
@@ -53,9 +65,7 @@ export function PracticeScreen({ onExit }: PracticeScreenProps) {
         if (game.outcome.ended) {
           onExit();
         } else {
-          const next = Math.floor(Math.random() * 1_000_000);
-          setSeed(next);
-          game.reset(next);
+          resetWithFreshSeed();
         }
       }}
       actionLabel={game.outcome.ended ? 'menu' : 'new game'}
