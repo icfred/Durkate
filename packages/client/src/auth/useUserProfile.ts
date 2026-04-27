@@ -8,6 +8,8 @@ export interface UserProfile {
   readonly displayName: string;
   readonly username: string | null;
   readonly isGuest: boolean;
+  readonly coins: number;
+  readonly xp: number;
 }
 
 export interface UseUserProfileResult {
@@ -25,6 +27,8 @@ const parseProfile = (data: DocumentData | undefined): UserProfile | null => {
     displayName: data.displayName,
     username: typeof data.username === 'string' ? data.username : null,
     isGuest: data.isGuest === true,
+    coins: typeof data.coins === 'number' ? data.coins : 0,
+    xp: typeof data.xp === 'number' ? data.xp : 0,
   };
 };
 

@@ -4,6 +4,7 @@ import { ALL_DIFFICULTIES } from '@durak/shared';
 import { useUserProfile } from '../auth/useUserProfile';
 import { useDifficulty } from '../game/useDifficulty';
 import { getFirebaseAuth } from '../auth/firebase';
+import { RankBadge } from '../ui/RankBadge';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const REFRESH_INTERVAL_MS = 3000;
@@ -126,6 +127,12 @@ export function MenuScreen({ onPractice, onHost, onJoin }: MenuScreenProps) {
             sign out
           </button>
         </div>
+
+        {profile && (
+          <div style={badgeRowStyle}>
+            <RankBadge coins={profile.coins} xp={profile.xp} />
+          </div>
+        )}
 
         <div style={difficultyRowStyle}>
           {ALL_DIFFICULTIES.map((d) => (
@@ -366,6 +373,12 @@ const authRowStyle: CSSProperties = {
   marginBottom: 12,
   paddingBottom: 12,
   borderBottom: '1px solid #303040',
+};
+
+const badgeRowStyle: CSSProperties = {
+  display: 'flex',
+  justifyContent: 'center',
+  marginBottom: 14,
 };
 
 const signLinkStyle: CSSProperties = {

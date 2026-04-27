@@ -3,6 +3,7 @@ import { useLocalGame } from '../game/useLocalGame';
 import { useDifficulty } from '../game/useDifficulty';
 import { GameTable } from './GameTable';
 import { postAwardMatch } from '../economy/api';
+import { useEarnings } from '../ui/EarningsToast';
 
 const PLAYER_IDS = ['human', 'bot'] as const;
 const LOCAL_PLAYER_ID = 'human';
@@ -21,16 +22,21 @@ export function PracticeScreen({ onExit }: PracticeScreenProps) {
     difficulty,
   });
   const awardedSeedRef = useRef<number | null>(null);
+  const earnings = useEarnings();
 
   useEffect(() => {
     if (!game.outcome.ended) return;
     if (awardedSeedRef.current === seed) return;
     awardedSeedRef.current = seed;
     const won = game.outcome.durak !== LOCAL_PLAYER_ID;
-    postAwardMatch('practice', won).catch((e: unknown) => {
-      console.warn('practice award failed', e);
-    });
-  }, [game.outcome, seed]);
+    postAwardMatch('practice', won)
+      .then((res) => {
+        earnings.push(res.awarded.coins, res.awarded.xp);
+      })
+      .catch((e: unknown) => {
+        console.warn('practice award failed', e);
+      });
+  }, [game.outcome, seed, earnings]);
 
   return (
     <GameTable

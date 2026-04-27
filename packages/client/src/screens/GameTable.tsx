@@ -18,6 +18,8 @@ import { SortFlash } from '../pixi/SortFlash';
 import { ClockDisplay, type ClockSnapshot } from '../pixi/ClockDisplay';
 import { HudPrompt } from '../ui/HudPrompt';
 import { EndScreen } from '../ui/EndScreen';
+import { RankBadge } from '../ui/RankBadge';
+import { useUserProfile } from '../auth/useUserProfile';
 
 const SORT_LABEL = {
   rank: 'sorted by rank',
@@ -54,6 +56,7 @@ export function GameTable({
   displayNames,
 }: GameTableProps) {
   const sfx = useSfx();
+  const { profile } = useUserProfile();
 
   const input = useGameInput({
     view,
@@ -250,7 +253,19 @@ export function GameTable({
       </Application>
 
       <HudPrompt text={promptText} tone={promptTone} />
+      {profile && (
+        <div style={badgeOverlayStyle}>
+          <RankBadge coins={profile.coins} xp={profile.xp} size="small" />
+        </div>
+      )}
       <EndScreen outcome={outcome} localPlayerId={localPlayerId} onPlayAgain={onAction} />
     </div>
   );
 }
+
+const badgeOverlayStyle = {
+  position: 'absolute' as const,
+  top: 12,
+  right: 12,
+  pointerEvents: 'none' as const,
+};
