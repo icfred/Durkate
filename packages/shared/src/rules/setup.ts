@@ -4,7 +4,7 @@ import { createDeck, seededRng, shuffle } from './deck';
 import type { GameState, PlayerId } from './state';
 
 const DECK_SIZE = 36;
-const MAX_HAND_SIZE = 6;
+export const MAX_HAND_SIZE = 6;
 const MIN_PLAYERS = 2;
 const MAX_PLAYERS = 6;
 

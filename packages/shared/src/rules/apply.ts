@@ -1,6 +1,7 @@
 import type { Card } from './card';
 import type { Move } from './moves';
 import { isLegalMove } from './moves';
+import { MAX_HAND_SIZE } from './setup';
 import type { GameState, PlayerId, TableSlot } from './state';
 
 export class IllegalMoveError extends Error {
@@ -44,15 +45,26 @@ const collectTableCards = (table: readonly TableSlot[]): Card[] => {
 const allAttacksDefended = (table: readonly TableSlot[]): boolean =>
   table.length > 0 && table.every((s) => Boolean(s.defense));
 
-const nextSeat = (playerIds: readonly PlayerId[], pid: PlayerId): PlayerId => {
+const nextActiveSeat = (
+  playerIds: readonly PlayerId[],
+  outOrder: readonly PlayerId[],
+  pid: PlayerId,
+): PlayerId => {
   const idx = playerIds.indexOf(pid);
-  return playerIds[(idx + 1) % playerIds.length] ?? pid;
+  for (let i = 1; i <= playerIds.length; i++) {
+    const candidate = playerIds[(idx + i) % playerIds.length];
+    if (!candidate) continue;
+    if (!outOrder.includes(candidate)) return candidate;
+  }
+  return pid;
 };
 
 const allNonDefendersPassed = (state: GameState): boolean => {
   for (const pid of state.playerIds) {
     if (pid === state.defenderId) continue;
     if (state.outOrder.includes(pid)) continue;
+    // A non-defender with an empty hand can't throw in — treat as passed.
+    if ((state.hands[pid] ?? []).length === 0) continue;
     if (!state.passedPlayers.includes(pid)) return false;
   }
   return true;
@@ -61,43 +73,108 @@ const allNonDefendersPassed = (state: GameState): boolean => {
 const shouldEndRoundCleanly = (state: GameState): boolean =>
   allAttacksDefended(state.table) && allNonDefendersPassed(state);
 
+/**
+ * Refill order: original attacker first, then clockwise around the table
+ * skipping out players and the defender, with the defender drawing last.
+ */
+const refillOrder = (
+  playerIds: readonly PlayerId[],
+  originalAttackerId: PlayerId,
+  defenderId: PlayerId,
+  outOrder: readonly PlayerId[],
+): PlayerId[] => {
+  const order: PlayerId[] = [];
+  const startIdx = Math.max(0, playerIds.indexOf(originalAttackerId));
+  for (let i = 0; i < playerIds.length; i++) {
+    const pid = playerIds[(startIdx + i) % playerIds.length];
+    if (!pid) continue;
+    if (outOrder.includes(pid)) continue;
+    if (pid === defenderId) continue;
+    order.push(pid);
+  }
+  if (!outOrder.includes(defenderId)) order.push(defenderId);
+  return order;
+};
+
+interface RefillResult {
+  readonly hands: Readonly<Record<PlayerId, readonly Card[]>>;
+  readonly talon: readonly Card[];
+  readonly outOrder: readonly PlayerId[];
+}
+
+/**
+ * Refill all active players' hands to MAX_HAND_SIZE from the talon, in attacker-first order.
+ * Then mark any player whose hand is empty (and the talon is exhausted) as out.
+ */
+const refillAndDetectOuts = (state: GameState, originalAttackerId: PlayerId): RefillResult => {
+  const order = refillOrder(state.playerIds, originalAttackerId, state.defenderId, state.outOrder);
+
+  let talon: readonly Card[] = state.talon;
+  const newHands: Record<PlayerId, readonly Card[]> = { ...state.hands };
+
+  for (const pid of order) {
+    const have = newHands[pid]?.length ?? 0;
+    const need = MAX_HAND_SIZE - have;
+    if (need <= 0 || talon.length === 0) continue;
+    const drawCount = Math.min(need, talon.length);
+    newHands[pid] = [...(newHands[pid] ?? []), ...talon.slice(0, drawCount)];
+    talon = talon.slice(drawCount);
+  }
+
+  const newOutOrder: PlayerId[] = [...state.outOrder];
+  if (talon.length === 0) {
+    for (const pid of order) {
+      if (newOutOrder.includes(pid)) continue;
+      if ((newHands[pid]?.length ?? 0) === 0) newOutOrder.push(pid);
+    }
+  }
+
+  return { hands: newHands, talon, outOrder: newOutOrder };
+};
+
 const endRoundClean = (state: GameState): GameState => {
-  // Successful defense: table → discard. Defender wins the round and attacks next.
+  const originalAttackerId = state.attackerId;
   const discard = [...state.discard, ...collectTableCards(state.table)];
-  const attackerId = state.defenderId;
-  const defenderId = nextSeat(state.playerIds, attackerId);
-  return {
-    ...state,
-    discard,
-    table: [],
-    passedPlayers: [],
-    attackerId,
-    defenderId,
-  };
+  const stage: GameState = { ...state, discard, table: [], passedPlayers: [] };
+  const { hands, talon, outOrder } = refillAndDetectOuts(stage, originalAttackerId);
+
+  // Defender wins the round and attacks next (skip if newly out).
+  let attackerId = state.defenderId;
+  if (outOrder.includes(attackerId)) {
+    attackerId = nextActiveSeat(state.playerIds, outOrder, attackerId);
+  }
+  const defenderId = nextActiveSeat(state.playerIds, outOrder, attackerId);
+
+  return { ...stage, hands, talon, outOrder, attackerId, defenderId };
 };
 
 const endRoundTake = (state: GameState): GameState => {
-  // Defender takes: all table cards go to defender's hand. Defender skips next attack
-  // (player after defender becomes attacker; player after that becomes defender).
+  const originalAttackerId = state.attackerId;
   const taken = collectTableCards(state.table);
-  const hands = addCardsToHand(state.hands, state.defenderId, taken);
-  const attackerId = nextSeat(state.playerIds, state.defenderId);
-  const defenderId = nextSeat(state.playerIds, attackerId);
-  return {
+  const handsAfterTake = addCardsToHand(state.hands, state.defenderId, taken);
+  const stage: GameState = {
     ...state,
-    hands,
+    hands: handsAfterTake,
     table: [],
     passedPlayers: [],
-    attackerId,
-    defenderId,
   };
+  const { hands, talon, outOrder } = refillAndDetectOuts(stage, originalAttackerId);
+
+  // Defender skipped; the player after the defender attacks next (skip outs).
+  const attackerId = nextActiveSeat(state.playerIds, outOrder, state.defenderId);
+  const defenderId = nextActiveSeat(state.playerIds, outOrder, attackerId);
+
+  return { ...stage, hands, talon, outOrder, attackerId, defenderId };
 };
 
 /**
  * Apply a move to a game state. Pure: input is never mutated.
  *
- * Round-end transitions handle table → discard / hand routing and rotate
- * attacker/defender pointers. Talon refill and elimination handling come in M1#5.
+ * On a round-end transition (defender takes, or all attacks defended + all attackers passed):
+ * - Cards routed to discard or defender's hand
+ * - Hands refilled from talon to {@link MAX_HAND_SIZE} in attacker-first order
+ * - Players who can no longer be refilled (talon empty, hand empty) are added to outOrder
+ * - Attacker / defender pointers rotate to the next active seat
  *
  * Throws {@link IllegalMoveError} when the move is not legal in the given state.
  */
