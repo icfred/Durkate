@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useExtend } from '@pixi/react';
 import { Container, Graphics, Text } from 'pixi.js';
 import type { PlayerId } from '@durak/shared';
+import { AuthProvider } from './auth/AuthProvider';
 import { MenuScreen } from './screens/MenuScreen';
 import { PracticeScreen } from './screens/PracticeScreen';
 import { NetworkedGameScreen } from './screens/NetworkedGameScreen';
@@ -11,9 +12,7 @@ type Route =
   | { readonly type: 'practice' }
   | { readonly type: 'networked'; readonly matchId: string; readonly localPlayerId: PlayerId };
 
-export function App() {
-  useExtend({ Container, Graphics, Text });
-
+function Routed() {
   const [route, setRoute] = useState<Route>({ type: 'menu' });
   const goMenu = () => {
     setRoute({ type: 'menu' });
@@ -45,4 +44,13 @@ export function App() {
         />
       );
   }
+}
+
+export function App() {
+  useExtend({ Container, Graphics, Text });
+  return (
+    <AuthProvider>
+      <Routed />
+    </AuthProvider>
+  );
 }
