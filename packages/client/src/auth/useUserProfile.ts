@@ -4,11 +4,12 @@ import {
   getDoc,
   onSnapshot,
   serverTimestamp,
-  setDoc,
   updateDoc,
+  writeBatch,
   type DocumentData,
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
+import { ACTIVE_MODES, INITIAL_RATING } from '@durak/shared';
 import { useAuth } from './useAuth';
 import { getFirebaseDb } from './firebase';
 
@@ -43,11 +44,20 @@ const ensureProfile = async (user: User): Promise<void> => {
   const ref = doc(db, 'users', user.uid);
   const snap = await getDoc(ref);
   if (snap.exists()) return;
-  await setDoc(ref, {
+  const batch = writeBatch(db);
+  batch.set(ref, {
     uid: user.uid,
     displayName: defaultDisplayName(user),
     createdAt: serverTimestamp(),
   });
+  for (const mode of ACTIVE_MODES) {
+    const ratingRef = doc(db, 'users', user.uid, 'ratings', mode);
+    batch.set(ratingRef, {
+      ...INITIAL_RATING,
+      updatedAt: serverTimestamp(),
+    });
+  }
+  await batch.commit();
 };
 
 export const useUserProfile = (): UseUserProfileResult => {

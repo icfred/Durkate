@@ -7,6 +7,16 @@ service cloud.firestore {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
 
+    // Per-mode ratings:
+    // - Read by self.
+    // - Create by self (initial values seeded on signup).
+    // - Updates only by trusted server (Cloudflare Worker via Admin SDK in M5),
+    //   which bypasses rules — clients are blocked here.
+    match /users/{userId}/ratings/{mode} {
+      allow read, create: if request.auth != null && request.auth.uid == userId;
+      allow update, delete: if false;
+    }
+
     // Default deny.
     match /{document=**} {
       allow read, write: if false;
