@@ -11,6 +11,7 @@ interface TalonProps {
   readonly trumpCard: CardData;
   readonly x: number;
   readonly y: number;
+  readonly backSpriteId?: string;
 }
 
 const STACK_OFFSET = 2;
@@ -18,7 +19,7 @@ const STACK_DEPTH = 4;
 // Negative = trump tucked behind right edge of deck.
 const TRUMP_OVERLAP = 14;
 
-export function Talon({ count, trumpCard, x, y }: TalonProps) {
+export function Talon({ count, trumpCard, x, y, backSpriteId }: TalonProps) {
   const trumpRef = useRef<Container>(null);
   useGsapPulse(trumpRef, {
     minAlpha: 0.85,
@@ -51,7 +52,13 @@ export function Talon({ count, trumpCard, x, y }: TalonProps) {
         </pixiContainer>
       )}
       {Array.from({ length: stackHeight }).map((_, i) => (
-        <Card key={i} card={undefined} x={i * STACK_OFFSET} y={i * STACK_OFFSET} />
+        <Card
+          key={i}
+          card={undefined}
+          x={i * STACK_OFFSET}
+          y={i * STACK_OFFSET}
+          {...(backSpriteId && { backSpriteId })}
+        />
       ))}
       {count > 0 && (
         <pixiContainer x={-6} y={CARD_HEIGHT + 16}>

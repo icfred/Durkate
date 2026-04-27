@@ -189,8 +189,23 @@ export function GameTable({
     { label: actionLabel, onClick: onAction, enabled: true },
   ];
 
+  const equippedFelt = profile?.equippedCosmetics.felt;
+  const equippedAvatar = profile?.equippedCosmetics.avatar;
+  const equippedBanner = profile?.equippedCosmetics.banner;
+  const equippedCardBack = profile?.equippedCosmetics.cardBack;
+
   return (
-    <div style={tableWrapperStyle}>
+    <div
+      style={
+        equippedFelt
+          ? {
+              ...tableWrapperStyle,
+              background: `url('/sprites/${equippedFelt}.png') center/cover, var(--bureau-100)`,
+              imageRendering: 'pixelated' as const,
+            }
+          : tableWrapperStyle
+      }
+    >
       <div style={feltStyle} aria-hidden />
       <div style={grainStyle} aria-hidden />
       <div
@@ -229,8 +244,14 @@ export function GameTable({
           trumpCard={view.trumpCard}
           x={layout.talon.x}
           y={layout.talon.y}
+          {...(equippedCardBack && { backSpriteId: equippedCardBack })}
         />
-        <Discard count={view.discardSize} x={layout.discard.x} y={layout.discard.y} />
+        <Discard
+          count={view.discardSize}
+          x={layout.discard.x}
+          y={layout.discard.y}
+          {...(equippedCardBack && { backSpriteId: equippedCardBack })}
+        />
 
         <Table
           slots={view.table}
@@ -282,23 +303,25 @@ export function GameTable({
         </Application>
         </div>
 
-        <div style={bannerStripStyle}>
-        <PlayerBanner
-          displayName={localName}
-          cardCount={localCardCount}
-          role={localRole}
-          isYou
-          avatar="/sprites/av_kosmonavt.png"
-        />
-        {opponent && (
+          <div style={bannerStripStyle}>
           <PlayerBanner
-            displayName={opponentName}
-            cardCount={opponentCardCount}
-            role={opponentRole}
-            avatar="/sprites/av_bear.png"
+            displayName={localName}
+            cardCount={localCardCount}
+            role={localRole}
+            isYou
+            avatar={`/sprites/${equippedAvatar ?? 'av_kosmonavt'}.png`}
+            frame={equippedBanner ?? 'bn_paper'}
           />
-        )}
-      </div>
+          {opponent && (
+            <PlayerBanner
+              displayName={opponentName}
+              cardCount={opponentCardCount}
+              role={opponentRole}
+              avatar="/sprites/av_bear.png"
+              frame="bn_brass"
+            />
+          )}
+        </div>
 
         <HudPrompt text={promptText} tone={promptTone} />
         {profile && (

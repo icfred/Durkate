@@ -8,11 +8,12 @@ interface DiscardProps {
   readonly count: number;
   readonly x: number;
   readonly y: number;
+  readonly backSpriteId?: string;
 }
 
 const ROTATIONS = [-12, 4, -3];
 
-export function Discard({ count, x, y }: DiscardProps) {
+export function Discard({ count, x, y, backSpriteId }: DiscardProps) {
   const stackBacks = Math.min(3, count);
 
   const drawLabel = useCallback((g: Graphics) => {
@@ -44,7 +45,7 @@ export function Discard({ count, x, y }: DiscardProps) {
             pivot={{ x: CARD_WIDTH / 2, y: CARD_HEIGHT / 2 }}
             alpha={0.85}
           >
-            <Card card={undefined} x={0} y={0} />
+            <Card card={undefined} x={0} y={0} {...(backSpriteId && { backSpriteId })} />
           </pixiContainer>
         ))
       )}

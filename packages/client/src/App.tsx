@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useExtend } from '@pixi/react';
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import { AuthProvider } from './auth/AuthProvider';
 import { useAuth } from './auth/useAuth';
 import { AuthFlow } from './screens/AuthFlow';
@@ -116,7 +116,7 @@ const loadingHintStyle: CSSProperties = {
 };
 
 export function App() {
-  useExtend({ Container, Graphics, Text });
+  useExtend({ Container, Graphics, Sprite, Text });
   return (
     <AuthProvider>
       <EarningsProvider>

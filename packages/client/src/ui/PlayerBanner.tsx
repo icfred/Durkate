@@ -8,6 +8,9 @@ interface PlayerBannerProps {
   readonly cardCount: number;
   readonly role: BannerRole;
   readonly avatar?: string;
+  /** bn_* sprite id (e.g. 'bn_paper'). When set, the sprite is used as the
+   *  banner backdrop and the clip-path / role tint are dropped. */
+  readonly frame?: string;
   /** Marks this banner as the local player. */
   readonly isYou?: boolean;
 }
@@ -23,15 +26,27 @@ export function PlayerBanner({
   cardCount,
   role,
   avatar = '/sprites/av_kosmonavt.png',
+  frame,
   isYou,
 }: PlayerBannerProps) {
   const roleStyle = ROLE_STYLES[role];
   const roleLabel = ROLE_LABEL[role];
 
+  // With a sprite frame the banner backdrop comes from the PNG; we drop the
+  // CSS clip-path + role-tint and just lay content over it.
+  const bannerInner: CSSProperties = frame
+    ? {
+        ...banner,
+        ...spriteBanner,
+        backgroundImage: `url('/sprites/${frame}.png')`,
+        ...(role === 'out' && outBanner),
+      }
+    : { ...banner, ...roleStyle.banner, ...(role === 'out' && outBanner) };
+
   return (
     <div style={{ ...wrap, ...(isYou && youAccent) }}>
       <div style={roleTagStyle(roleStyle)}>{roleLabel}</div>
-      <div style={{ ...banner, ...roleStyle.banner, ...(role === 'out' && outBanner) }}>
+      <div style={bannerInner}>
         <img className="sprite" src={avatar} alt="" style={avStyle} />
         <div style={metaCol}>
           <div style={nameRow}>
@@ -129,6 +144,19 @@ const banner: CSSProperties = {
   // Swallowtail right edge.
   clipPath:
     'polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 8px 50%)',
+};
+
+// Used when a `bn_*` sprite is the backdrop — drop the clip-path/border
+// (sprite has its own shape and chrome) and lock the size to the sprite's
+// native 4:1 aspect.
+const spriteBanner: CSSProperties = {
+  border: 'none',
+  clipPath: 'none',
+  background: 'transparent',
+  backgroundSize: '100% 100%',
+  backgroundRepeat: 'no-repeat',
+  imageRendering: 'pixelated',
+  padding: '8px 28px 8px 22px',
 };
 
 const outBanner: CSSProperties = {

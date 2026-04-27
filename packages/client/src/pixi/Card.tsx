@@ -1,5 +1,5 @@
-import { useCallback } from 'react';
-import type { Graphics } from 'pixi.js';
+import { useCallback, useMemo } from 'react';
+import { Texture, type Graphics } from 'pixi.js';
 import type { Card as CardData, Suit } from '@durak/shared';
 import { theme } from '../theme';
 import { FONT_DISPLAY, FONT_SUIT } from './fonts';
@@ -44,6 +44,9 @@ interface CardProps {
   readonly outlineOverride?: number;
   readonly trump?: boolean;
   readonly beaten?: boolean;
+  /** When face-down and provided, renders this `cb_*` sprite instead of the
+   *  fallback programmatic back. Pass the catalogue id (e.g. 'cb_geometric'). */
+  readonly backSpriteId?: string;
   readonly onClick?: () => void;
   readonly onPointerEnter?: () => void;
   readonly onPointerLeave?: () => void;
@@ -60,10 +63,15 @@ export function Card({
   outlineOverride,
   trump = false,
   beaten = false,
+  backSpriteId,
   onClick,
   onPointerEnter,
   onPointerLeave,
 }: CardProps) {
+  const backTexture = useMemo(
+    () => (!card && backSpriteId ? Texture.from(`/sprites/${backSpriteId}.png`) : null),
+    [card, backSpriteId],
+  );
   const lift = selected ? 20 : hover ? 10 : 0;
   const outline = outlineOverride ?? theme.color.cardOutlineDefault;
   const outlineWidth = outlineOverride ? 2 : selected ? 2 : 1.5;
@@ -95,8 +103,15 @@ export function Card({
         g.roundRect(0, 0, CARD_WIDTH, CARD_HEIGHT, CARD_RADIUS)
           .fill(faceColor)
           .stroke({ color: outline, width: outlineWidth });
+      } else if (backTexture) {
+        // Sprite renders on top of the graphics; just lay the ink border so
+        // every card edge reads consistently.
+        g.roundRect(0, 0, CARD_WIDTH, CARD_HEIGHT, CARD_RADIUS).stroke({
+          color: outline,
+          width: outlineWidth,
+        });
       } else {
-        // Card back: stamp-red base with paper frame inset.
+        // Fallback programmatic back: stamp-red base with paper frame inset.
         g.roundRect(0, 0, CARD_WIDTH, CARD_HEIGHT, CARD_RADIUS)
           .fill(theme.color.cardBack)
           .stroke({ color: outline, width: outlineWidth });
@@ -116,7 +131,7 @@ export function Card({
         ).stroke({ color: theme.color.trumpHighlight, width: TRUMP_RING_WIDTH });
       }
     },
-    [card, outline, outlineWidth, trump, beaten],
+    [card, outline, outlineWidth, trump, beaten, backTexture],
   );
 
   const interactive = Boolean(onClick ?? onPointerEnter ?? onPointerLeave);
@@ -146,6 +161,15 @@ export function Card({
       {...(onPointerLeave && { onPointerLeave })}
     >
       <pixiGraphics draw={draw} />
+      {!card && backTexture && (
+        <pixiSprite
+          texture={backTexture}
+          width={CARD_WIDTH}
+          height={CARD_HEIGHT}
+          x={0}
+          y={0}
+        />
+      )}
       {card ? (
         <>
           {/* Top-left corner: rank above, suit below. */}
@@ -187,7 +211,7 @@ export function Card({
             style={suitSmallStyle}
           />
         </>
-      ) : (
+      ) : !backTexture ? (
         <pixiText
           text="D"
           x={CARD_WIDTH / 2}
@@ -201,7 +225,7 @@ export function Card({
             letterSpacing: 4,
           }}
         />
-      )}
+      ) : null}
     </pixiContainer>
   );
 }
