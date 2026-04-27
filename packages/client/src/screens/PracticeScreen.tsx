@@ -48,6 +48,7 @@ export function PracticeScreen({ onExit }: PracticeScreenProps) {
       dispatch={game.dispatch}
       clock={null}
       displayNames={{ human: 'you', bot: `bot · ${difficulty}` }}
+      roundEvent={game.roundEvent}
       onAction={() => {
         if (game.outcome.ended) {
           onExit();

@@ -27,6 +27,11 @@ interface UseLocalGameOptions {
   readonly roundEndDelayMs?: number;
 }
 
+export interface RoundEvent {
+  readonly type: 'take' | 'bita';
+  readonly key: number;
+}
+
 export interface UseLocalGameResult {
   readonly state: GameState;
   readonly view: PlayerView;
@@ -34,6 +39,7 @@ export interface UseLocalGameResult {
   readonly dispatch: (move: Move) => void;
   readonly reset: (newSeed?: number) => void;
   readonly isResolving: boolean;
+  readonly roundEvent: RoundEvent | null;
 }
 
 const DEFAULT_BOT_DELAY_MIN = 250;
@@ -53,6 +59,7 @@ export const useLocalGame = (opts: UseLocalGameOptions): UseLocalGameResult => {
 
   const [committed, setCommitted] = useState<GameState>(() => createGame({ playerIds, seed }));
   const [pendingResolution, setPendingResolution] = useState<GameState | null>(null);
+  const [roundEvent, setRoundEvent] = useState<RoundEvent | null>(null);
   const rngRef = useRef<Rng>(seededRng(seed * 31 + 7));
   const botTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resolutionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -79,15 +86,15 @@ export const useLocalGame = (opts: UseLocalGameOptions): UseLocalGameResult => {
       // Round-ending: pre-table non-empty AND post-table empty.
       if (committed.table.length > 0 && final.table.length === 0) {
         setPendingResolution(preview);
+        setRoundEvent((prev) => ({ type: 'bita', key: (prev?.key ?? 0) + 1 }));
         resolutionTimerRef.current = setTimeout(() => {
           resolutionTimerRef.current = null;
           setPendingResolution(null);
           setCommitted(final);
         }, roundEndDelayMs);
       } else if (move.type === 'take') {
-        // 'take' is special: pre-table non-empty (always), post-table empty (resolved).
-        // Same pause treatment.
         setPendingResolution(preview);
+        setRoundEvent((prev) => ({ type: 'take', key: (prev?.key ?? 0) + 1 }));
         resolutionTimerRef.current = setTimeout(() => {
           resolutionTimerRef.current = null;
           setPendingResolution(null);
@@ -106,6 +113,7 @@ export const useLocalGame = (opts: UseLocalGameOptions): UseLocalGameResult => {
       clearBotTimer();
       clearResolutionTimer();
       setPendingResolution(null);
+      setRoundEvent(null);
       rngRef.current = seededRng(next * 31 + 7);
       setCommitted(createGame({ playerIds, seed: next }));
     },
@@ -160,5 +168,6 @@ export const useLocalGame = (opts: UseLocalGameOptions): UseLocalGameResult => {
     dispatch,
     reset,
     isResolving: pendingResolution !== null,
+    roundEvent,
   };
 };

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Application } from '@pixi/react';
 import type { GameState, Move, Outcome, PlayerId, PlayerView } from '@durak/shared';
+import type { RoundEvent } from '../game/useLocalGame';
 import { useGameInput } from '../hooks/useGameInput';
 import { useWindowSize } from '../hooks/useWindowSize';
 import { computeLayout } from '../game/layout';
@@ -19,6 +20,7 @@ import { ClockDisplay, type ClockSnapshot } from '../pixi/ClockDisplay';
 import { HudPrompt } from '../ui/HudPrompt';
 import { EndScreen } from '../ui/EndScreen';
 import { RankBadge } from '../ui/RankBadge';
+import { ActionStamp } from '../ui/ActionStamp';
 import { useUserProfile } from '../auth/useUserProfile';
 
 const SORT_LABEL = {
@@ -41,6 +43,7 @@ interface GameTableProps {
   readonly actionLabel: string;
   readonly clock: ClockSnapshot | null;
   readonly displayNames: Readonly<Record<PlayerId, string>>;
+  readonly roundEvent?: RoundEvent | null;
 }
 
 export function GameTable({
@@ -54,6 +57,7 @@ export function GameTable({
   actionLabel,
   clock,
   displayNames,
+  roundEvent,
 }: GameTableProps) {
   const sfx = useSfx();
   const { profile } = useUserProfile();
@@ -159,11 +163,13 @@ export function GameTable({
   ];
 
   return (
-    <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
+    <div style={tableWrapperStyle}>
+      <div style={feltStyle} />
+      <div style={feltVignetteStyle} />
       <Application
         width={size.width}
         height={size.height}
-        background={theme.color.surface}
+        backgroundAlpha={0}
         antialias
         resolution={window.devicePixelRatio || 1}
         autoDensity
@@ -198,11 +204,17 @@ export function GameTable({
           areaWidth={layout.opponentHand.areaWidth}
         />
         <pixiText
-          text={opponentName}
+          text={opponentName.toUpperCase()}
           x={layout.opponentHand.x + layout.opponentHand.areaWidth / 2}
           y={layout.opponentHand.y - 16}
           anchor={0.5}
-          style={{ fontSize: 14, fill: theme.color.textDim }}
+          style={{
+            fontSize: 12,
+            fill: theme.color.text,
+            fontFamily: 'Oswald, "Arial Narrow", Impact, sans-serif',
+            fontWeight: '700',
+            letterSpacing: 3,
+          }}
         />
 
         <Table
@@ -210,6 +222,7 @@ export function GameTable({
           x={layout.table.x}
           y={layout.table.y}
           areaWidth={layout.table.areaWidth}
+          trump={view.trump}
           {...(isMyDefense && !isResolving && { focusedAttackIndex: input.focusedAttackIndex })}
           {...(focusedTargetState && { focusedTargetState })}
         />
@@ -219,6 +232,7 @@ export function GameTable({
           x={layout.hand.x}
           y={layout.hand.y}
           areaWidth={layout.hand.areaWidth}
+          trump={view.trump}
           {...(input.selectedIndex !== null && { selectedIndex: input.selectedIndex })}
           {...(input.hoveredIndex !== null && { hoveredIndex: input.hoveredIndex })}
           legalCardKeys={hints.legalCardKeys}
@@ -258,6 +272,7 @@ export function GameTable({
           <RankBadge coins={profile.coins} xp={profile.xp} size="small" />
         </div>
       )}
+      <ActionStamp event={roundEvent ?? null} />
       <EndScreen outcome={outcome} localPlayerId={localPlayerId} onPlayAgain={onAction} />
     </div>
   );
@@ -267,5 +282,29 @@ const badgeOverlayStyle = {
   position: 'absolute' as const,
   top: 12,
   right: 12,
+  pointerEvents: 'none' as const,
+};
+
+const tableWrapperStyle = {
+  position: 'absolute' as const,
+  inset: 0,
+  overflow: 'hidden' as const,
+  background: 'var(--bureau-100)',
+};
+
+const feltStyle = {
+  position: 'absolute' as const,
+  inset: 0,
+  background: "url('/sprites/tf_kremlin.png') center/cover no-repeat",
+  imageRendering: 'pixelated' as const,
+  opacity: 0.85,
+  pointerEvents: 'none' as const,
+};
+
+const feltVignetteStyle = {
+  position: 'absolute' as const,
+  inset: 0,
+  background:
+    'radial-gradient(ellipse at center, rgba(12,13,10,0) 30%, rgba(12,13,10,0.6) 100%)',
   pointerEvents: 'none' as const,
 };

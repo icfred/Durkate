@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import type { Graphics } from 'pixi.js';
 import { theme } from '../theme';
+import { FONT_DISPLAY } from './fonts';
 
 interface PhaseBadgeProps {
   readonly text: string;
@@ -15,14 +16,26 @@ const ACCENT_COLOR: Record<NonNullable<PhaseBadgeProps['accent']>, number> = {
   neutral: theme.color.accentNeutral,
 };
 
+const BADGE_WIDTH = 220;
+const BADGE_HEIGHT = 38;
+
 export function PhaseBadge({ text, x, y, accent = 'neutral' }: PhaseBadgeProps) {
   const accentColor = ACCENT_COLOR[accent];
 
   const draw = useCallback(
     (g: Graphics) => {
       g.clear();
-      g.roundRect(-100, 0, 200, 36, 4).fill({ color: 0x000000, alpha: 0.5 });
-      g.rect(-100, 33, 200, 3).fill(accentColor);
+      // Hard ink shadow.
+      g.rect(-BADGE_WIDTH / 2 + 2, 2, BADGE_WIDTH, BADGE_HEIGHT).fill({
+        color: 0x000000,
+        alpha: 0.55,
+      });
+      // Paper face.
+      g.rect(-BADGE_WIDTH / 2, 0, BADGE_WIDTH, BADGE_HEIGHT)
+        .fill(theme.color.cardFace)
+        .stroke({ color: theme.color.cardOutlineDefault, width: 1.5 });
+      // Accent stripe.
+      g.rect(-BADGE_WIDTH / 2, BADGE_HEIGHT - 4, BADGE_WIDTH, 4).fill(accentColor);
     },
     [accentColor],
   );
@@ -33,13 +46,14 @@ export function PhaseBadge({ text, x, y, accent = 'neutral' }: PhaseBadgeProps) 
       <pixiText
         text={text}
         x={0}
-        y={18}
+        y={BADGE_HEIGHT / 2 - 2}
         anchor={0.5}
         style={{
-          fontSize: 16,
-          fill: theme.color.text,
-          fontWeight: 'bold',
-          letterSpacing: 2,
+          fontSize: 14,
+          fill: theme.color.cardOutlineDefault,
+          fontFamily: FONT_DISPLAY,
+          fontWeight: '700',
+          letterSpacing: 4,
         }}
       />
     </pixiContainer>

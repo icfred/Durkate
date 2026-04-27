@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { theme } from '../theme';
+import { FONT_MONO } from './fonts';
 
 interface SortFlashProps {
   readonly message: string | null;
@@ -26,11 +28,17 @@ export function SortFlash({ message, x, y }: SortFlashProps) {
   return (
     <pixiContainer x={x} y={y}>
       <pixiText
-        text={shown.text}
+        text={shown.text.toUpperCase()}
         x={0}
         y={0}
         anchor={0.5}
-        style={{ fontSize: 14, fill: 0xc0e0c0 }}
+        style={{
+          fontSize: 11,
+          fill: theme.color.text,
+          fontFamily: FONT_MONO,
+          fontWeight: '700',
+          letterSpacing: 2.5,
+        }}
       />
     </pixiContainer>
   );

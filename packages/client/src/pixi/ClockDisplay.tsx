@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { PlayerId } from '@durak/shared';
 import { theme } from '../theme';
+import { FONT_MONO, FONT_PIXEL } from './fonts';
 
 export interface ClockSnapshot {
   readonly activePlayerId: PlayerId;
@@ -39,18 +40,33 @@ export function ClockDisplay({ clock, localPlayerId, x, y }: ClockDisplayProps) 
   const isLocal = clock.activePlayerId === localPlayerId;
   const baseColor = isLocal ? theme.color.accentYou : theme.color.accentOpponent;
   const color = remaining <= LOW_TIME_MS ? theme.color.targetFails : baseColor;
-  const label = isLocal ? `YOU · ${seconds}s` : `OPPONENT · ${seconds}s`;
+  const label = isLocal ? 'YOU' : 'OPPONENT';
 
   return (
     <pixiContainer x={x} y={y}>
       <pixiText
         text={label}
-        anchor={0.5}
+        anchor={{ x: 0.5, y: 1 }}
+        x={0}
+        y={-2}
         style={{
-          fontSize: 22,
-          fill: color,
-          fontWeight: 'bold',
+          fontSize: 10,
+          fill: theme.color.textDim,
+          fontFamily: FONT_MONO,
+          fontWeight: '700',
           letterSpacing: 2,
+        }}
+      />
+      <pixiText
+        text={`${seconds}s`}
+        anchor={0.5}
+        x={0}
+        y={14}
+        style={{
+          fontSize: 26,
+          fill: color,
+          fontFamily: FONT_PIXEL,
+          letterSpacing: 0,
         }}
       />
     </pixiContainer>

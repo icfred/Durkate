@@ -4,6 +4,7 @@ import { CARD_HEIGHT, CARD_WIDTH, Card } from './Card';
 import type { Card as CardData } from '@durak/shared';
 import { theme } from '../theme';
 import { useGsapPulse } from '../hooks/useGsap';
+import { FONT_MONO, FONT_PIXEL } from './fonts';
 
 interface TalonProps {
   readonly count: number;
@@ -12,7 +13,8 @@ interface TalonProps {
   readonly y: number;
 }
 
-const STACK_OFFSET = 1;
+const STACK_OFFSET = 2;
+const STACK_DEPTH = 4;
 
 export function Talon({ count, trumpCard, x, y }: TalonProps) {
   const trumpRef = useRef<Container>(null);
@@ -23,13 +25,12 @@ export function Talon({ count, trumpCard, x, y }: TalonProps) {
   });
 
   const stackBacks = Math.max(0, count - 1);
-  const stackHeight = Math.min(8, count);
+  const stackHeight = Math.min(STACK_DEPTH, stackBacks);
 
-  const drawCount = useCallback((g: Graphics) => {
+  const drawLabel = useCallback((g: Graphics) => {
     g.clear();
-    g.roundRect(0, 0, CARD_WIDTH, 24, 4)
-      .fill({ color: 0x000000, alpha: 0.55 })
-      .stroke({ color: 0xffffff, alpha: 0.125, width: 1 });
+    g.rect(0, 0, CARD_WIDTH + 12, 22).fill({ color: 0x131410, alpha: 0.85 });
+    g.rect(0, 20, CARD_WIDTH + 12, 2).fill(theme.color.trumpHighlight);
   }, []);
 
   return (
@@ -37,26 +38,44 @@ export function Talon({ count, trumpCard, x, y }: TalonProps) {
       {count > 0 && (
         <pixiContainer
           ref={trumpRef}
-          x={CARD_WIDTH / 2}
-          y={CARD_HEIGHT / 2}
+          x={CARD_WIDTH / 2 + 12}
+          y={CARD_HEIGHT / 2 - 2}
           angle={90}
           pivot={{ x: CARD_WIDTH / 2, y: CARD_HEIGHT / 2 }}
         >
-          <Card card={trumpCard} x={0} y={0} outlineOverride={theme.color.trumpHighlight} />
+          <Card card={trumpCard} x={0} y={0} trump />
         </pixiContainer>
       )}
-      {Array.from({ length: Math.min(stackHeight, stackBacks) }).map((_, i) => (
-        <Card key={i} card={undefined} x={i * STACK_OFFSET + 20} y={i * STACK_OFFSET} />
+      {Array.from({ length: stackHeight }).map((_, i) => (
+        <Card key={i} card={undefined} x={i * STACK_OFFSET} y={i * STACK_OFFSET} />
       ))}
       {count > 0 && (
-        <pixiContainer x={0} y={CARD_HEIGHT + 8}>
-          <pixiGraphics draw={drawCount} />
+        <pixiContainer x={-6} y={CARD_HEIGHT + 16}>
+          <pixiGraphics draw={drawLabel} />
           <pixiText
-            text={`talon: ${count.toString()}`}
-            x={CARD_WIDTH / 2}
-            y={12}
-            anchor={0.5}
-            style={{ fontSize: 12, fill: theme.color.text }}
+            text="TALON"
+            x={8}
+            y={11}
+            anchor={{ x: 0, y: 0.5 }}
+            style={{
+              fontSize: 9,
+              fill: theme.color.textDim,
+              fontFamily: FONT_MONO,
+              fontWeight: '700',
+              letterSpacing: 1.5,
+            }}
+          />
+          <pixiText
+            text={count.toString()}
+            x={CARD_WIDTH + 4}
+            y={11}
+            anchor={{ x: 1, y: 0.5 }}
+            style={{
+              fontSize: 14,
+              fill: theme.color.text,
+              fontFamily: FONT_PIXEL,
+              letterSpacing: 0,
+            }}
           />
         </pixiContainer>
       )}
