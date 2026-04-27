@@ -2,7 +2,7 @@ import type { Move } from '../rules/moves';
 import type { Outcome } from '../rules/end';
 import type { PlayerView, PlayerId } from '../rules/state';
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 export type ServerErrorCode =
   | 'protocol_mismatch'
@@ -36,6 +36,7 @@ export type ServerMessage =
       readonly activePlayerId: PlayerId;
       readonly budgetMs: number;
       readonly bankMs: number;
+      readonly turnStartedAt: number;
     }
   | {
       readonly type: 'peer-disconnected';

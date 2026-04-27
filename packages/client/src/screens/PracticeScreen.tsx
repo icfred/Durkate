@@ -25,6 +25,7 @@ export function PracticeScreen({ onExit }: PracticeScreenProps) {
       isResolving={game.isResolving}
       localPlayerId={LOCAL_PLAYER_ID}
       dispatch={game.dispatch}
+      clock={null}
       onAction={() => {
         if (game.outcome.ended) {
           onExit();

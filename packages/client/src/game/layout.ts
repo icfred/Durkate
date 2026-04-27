@@ -13,6 +13,7 @@ export interface Layout {
   readonly talon: { x: number; y: number };
   readonly discard: { x: number; y: number };
   readonly phaseBadge: { x: number; y: number };
+  readonly clockDisplay: { x: number; y: number };
   readonly buttonRow: { x: number; y: number };
   readonly sortFlash: { x: number; y: number };
 }
@@ -42,6 +43,7 @@ export const computeLayout = (width: number, height: number): Layout => {
     talon: { x: SIDE_PADDING, y: sideY },
     discard: { x: width - SIDE_PADDING - CARD_WIDTH, y: sideY },
     phaseBadge: { x: width / 2, y: TOP_PADDING + 8 },
+    clockDisplay: { x: width / 2, y: TOP_PADDING + 76 },
     buttonRow: { x: width - SIDE_PADDING, y: TOP_PADDING },
     sortFlash: { x: width / 2, y: handY - 36 },
   };

@@ -74,6 +74,7 @@ export const decodeServerMessage = (raw: string): DecodeResult<ServerMessage> =>
       if (!isString(obj.activePlayerId)) return { ok: false, reason: 'bad_activePlayerId' };
       if (!isNumber(obj.budgetMs)) return { ok: false, reason: 'bad_budgetMs' };
       if (!isNumber(obj.bankMs)) return { ok: false, reason: 'bad_bankMs' };
+      if (!isNumber(obj.turnStartedAt)) return { ok: false, reason: 'bad_turnStartedAt' };
       return { ok: true, value: obj as unknown as ServerMessage };
     }
     case 'peer-disconnected': {

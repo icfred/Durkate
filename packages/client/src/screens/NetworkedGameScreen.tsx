@@ -51,6 +51,7 @@ export function NetworkedGameScreen({ matchId, localPlayerId, onExit }: Networke
       isResolving={game.isResolving}
       localPlayerId={localPlayerId}
       dispatch={game.dispatch}
+      clock={game.clock}
       onAction={onExit}
       actionLabel="back to menu"
     />

@@ -14,6 +14,13 @@ import {
 
 export type ConnectionStatus = 'connecting' | 'open' | 'closed' | 'error';
 
+export interface ClockSnapshot {
+  readonly activePlayerId: PlayerId;
+  readonly budgetMs: number;
+  readonly bankMs: number;
+  readonly turnStartedAt: number;
+}
+
 export interface UseNetworkedGameOptions {
   readonly matchId: string;
   readonly localPlayerId: PlayerId;
@@ -26,6 +33,7 @@ export interface UseNetworkedGameResult {
   readonly state: GameState | null;
   readonly outcome: Outcome;
   readonly isResolving: boolean;
+  readonly clock: ClockSnapshot | null;
   readonly dispatch: (move: Move) => void;
   readonly connectionStatus: ConnectionStatus;
   readonly lastError: string | null;
@@ -78,6 +86,7 @@ export const useNetworkedGame = ({
   const [view, setView] = useState<PlayerView | null>(null);
   const [outcome, setOutcome] = useState<Outcome>({ ended: false });
   const [isResolving, setIsResolving] = useState(false);
+  const [clock, setClock] = useState<ClockSnapshot | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [lastError, setLastError] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
@@ -127,9 +136,16 @@ export const useNetworkedGame = ({
           setLastError(`${msg.code}: ${msg.message}`);
           break;
         case 'clock':
+          setClock({
+            activePlayerId: msg.activePlayerId,
+            budgetMs: msg.budgetMs,
+            bankMs: msg.bankMs,
+            turnStartedAt: msg.turnStartedAt,
+          });
+          break;
         case 'peer-disconnected':
         case 'pong':
-          // Handled in M3#4 / M3#5.
+          // Handled in M3#5.
           break;
       }
     });
@@ -157,6 +173,7 @@ export const useNetworkedGame = ({
     state,
     outcome,
     isResolving,
+    clock,
     dispatch,
     connectionStatus: status,
     lastError,

@@ -3,6 +3,7 @@ import {
   createGame,
   decodeClientMessage,
   encode,
+  getLegalMoves,
   getOutcome,
   IllegalMoveError,
   isLegalMove,
@@ -18,6 +19,10 @@ import {
 const MAX_PLAYERS = 6;
 const MIN_PLAYERS_TO_START = 2;
 
+// Standard preset (selectable in M5).
+const STANDARD_BUDGET_MS = 15_000;
+const STANDARD_BANK_INITIAL_MS = 60_000;
+
 interface PlayerSlot {
   readonly ws: WebSocket;
   readonly playerId: PlayerId;
@@ -27,6 +32,26 @@ interface PlayerSlot {
 interface MatchRoomEnv {
   readonly LOBBY_REGISTRY: DurableObjectNamespace;
 }
+
+const computeActivePlayer = (state: GameState): PlayerId => {
+  if (state.table.length === 0) return state.attackerId;
+  if (state.table.some((s) => !s.defense)) return state.defenderId;
+  for (const pid of state.playerIds) {
+    if (pid === state.defenderId) continue;
+    if (state.outOrder.includes(pid)) continue;
+    if (state.passedPlayers.includes(pid)) continue;
+    return pid;
+  }
+  return state.attackerId;
+};
+
+const pickAutoAction = (moves: readonly Move[]): Move | null => {
+  const take = moves.find((m) => m.type === 'take');
+  if (take) return take;
+  const pass = moves.find((m) => m.type === 'pass');
+  if (pass) return pass;
+  return moves[0] ?? null;
+};
 
 /**
  * One Durable Object instance per match (keyed by match code via `idFromName`).
@@ -38,6 +63,12 @@ export class MatchRoom {
   private slots: PlayerSlot[] = [];
   private matchId: string | null = null;
   private listedAsOpen = false;
+
+  // Shot clock state.
+  private banks = new Map<PlayerId, number>();
+  private turnStartedAt: number | null = null;
+  private activeAtTurnStart: PlayerId | null = null;
+  private deadlineTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private readonly _state: DurableObjectState,
@@ -124,14 +155,24 @@ export class MatchRoom {
       console.log(`join: ${msg.playerId} (slot ${this.slots.length.toString()})`);
     }
 
+    let gameJustStarted = false;
     if (this.gameState === null && this.slots.length >= MIN_PLAYERS_TO_START) {
       const playerIds = this.slots.map((s) => s.playerId);
       const seed = Math.floor(Math.random() * 1_000_000_000);
       this.gameState = createGame({ playerIds, seed });
       console.log(`game started: players=${playerIds.join(',')} seed=${seed.toString()}`);
+      gameJustStarted = true;
     }
 
     this.broadcastState();
+
+    if (gameJustStarted && this.gameState) {
+      this.startTurnFor(computeActivePlayer(this.gameState));
+    } else if (this.gameState && this.activeAtTurnStart) {
+      // Rejoining player needs the current clock snapshot too.
+      this.broadcastClock();
+    }
+
     this.syncLobbyRegistry();
   }
 
@@ -158,9 +199,10 @@ export class MatchRoom {
     }
 
     try {
+      this.updateBankAfterAction();
       this.gameState = applyMove(this.gameState, safeMove);
       console.log(`move: ${slot.playerId} ${safeMove.type}`);
-      this.broadcastState();
+      this.afterMove();
     } catch (e) {
       const reason = e instanceof IllegalMoveError ? e.reason : 'apply failed';
       this.sendTo(ws, { type: 'error', code: 'illegal_move', message: reason });
@@ -196,10 +238,76 @@ export class MatchRoom {
     }
   }
 
-  /**
-   * A lobby is "open" exactly when it has 1 player and no game has started.
-   * Anything else (full, empty, in-progress) is "closed" from the registry's view.
-   */
+  // ─── Shot clock ─────────────────────────────────────────────────────────
+
+  private startTurnFor(playerId: PlayerId): void {
+    this.clearDeadline();
+    if (!this.banks.has(playerId)) this.banks.set(playerId, STANDARD_BANK_INITIAL_MS);
+    this.turnStartedAt = Date.now();
+    this.activeAtTurnStart = playerId;
+    const bank = this.banks.get(playerId) ?? STANDARD_BANK_INITIAL_MS;
+    const deadline = STANDARD_BUDGET_MS + bank;
+    this.deadlineTimer = setTimeout(() => {
+      this.handleTimeout(playerId);
+    }, deadline);
+    this.broadcastClock();
+  }
+
+  private clearDeadline(): void {
+    if (this.deadlineTimer !== null) {
+      clearTimeout(this.deadlineTimer);
+      this.deadlineTimer = null;
+    }
+  }
+
+  private updateBankAfterAction(): void {
+    if (this.activeAtTurnStart === null || this.turnStartedAt === null) return;
+    const elapsed = Date.now() - this.turnStartedAt;
+    const current = this.banks.get(this.activeAtTurnStart) ?? STANDARD_BANK_INITIAL_MS;
+    const updated = Math.max(0, current + STANDARD_BUDGET_MS - elapsed);
+    this.banks.set(this.activeAtTurnStart, updated);
+  }
+
+  private handleTimeout(playerId: PlayerId): void {
+    if (!this.gameState) return;
+    if (getOutcome(this.gameState).ended) return;
+    const moves = getLegalMoves(this.gameState, playerId);
+    const auto = pickAutoAction(moves);
+    if (!auto) return;
+    console.log(`timeout: ${playerId} auto-${auto.type}`);
+    this.banks.set(playerId, 0);
+    this.gameState = applyMove(this.gameState, auto);
+    this.afterMove();
+  }
+
+  private afterMove(): void {
+    this.broadcastState();
+    if (!this.gameState) return;
+    if (getOutcome(this.gameState).ended) {
+      this.clearDeadline();
+      this.activeAtTurnStart = null;
+      this.turnStartedAt = null;
+      return;
+    }
+    this.startTurnFor(computeActivePlayer(this.gameState));
+  }
+
+  private broadcastClock(): void {
+    if (this.activeAtTurnStart === null || this.turnStartedAt === null) return;
+    const bank = this.banks.get(this.activeAtTurnStart) ?? STANDARD_BANK_INITIAL_MS;
+    for (const slot of this.slots) {
+      this.sendTo(slot.ws, {
+        type: 'clock',
+        activePlayerId: this.activeAtTurnStart,
+        budgetMs: STANDARD_BUDGET_MS,
+        bankMs: bank,
+        turnStartedAt: this.turnStartedAt,
+      });
+    }
+  }
+
+  // ─── Lobby registry sync ────────────────────────────────────────────────
+
   private syncLobbyRegistry(): void {
     if (!this.matchId) return;
     const shouldBeOpen = this.gameState === null && this.slots.length === 1;

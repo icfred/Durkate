@@ -15,6 +15,7 @@ import { Discard } from '../pixi/Discard';
 import { Button } from '../pixi/Button';
 import { PhaseBadge } from '../pixi/PhaseBadge';
 import { SortFlash } from '../pixi/SortFlash';
+import { ClockDisplay, type ClockSnapshot } from '../pixi/ClockDisplay';
 import { HudPrompt } from '../ui/HudPrompt';
 import { EndScreen } from '../ui/EndScreen';
 
@@ -36,6 +37,7 @@ interface GameTableProps {
   readonly dispatch: (move: Move) => void;
   readonly onAction: () => void;
   readonly actionLabel: string;
+  readonly clock: ClockSnapshot | null;
 }
 
 export function GameTable({
@@ -47,6 +49,7 @@ export function GameTable({
   dispatch,
   onAction,
   actionLabel,
+  clock,
 }: GameTableProps) {
   const sfx = useSfx();
 
@@ -165,6 +168,14 @@ export function GameTable({
           y={layout.phaseBadge.y}
           accent={phaseAccent}
         />
+        {clock && !outcome.ended && (
+          <ClockDisplay
+            clock={clock}
+            localPlayerId={localPlayerId}
+            x={layout.clockDisplay.x}
+            y={layout.clockDisplay.y}
+          />
+        )}
 
         <Talon
           count={view.talonSize}

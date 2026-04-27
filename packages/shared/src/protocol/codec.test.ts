@@ -53,7 +53,7 @@ describe('encode / decode — round-trip ServerMessage', () => {
       isResolving: false,
     },
     { type: 'error', code: 'illegal_move', message: 'card not in hand' },
-    { type: 'clock', activePlayerId: 'p1', budgetMs: 15000, bankMs: 60000 },
+    { type: 'clock', activePlayerId: 'p1', budgetMs: 15000, bankMs: 60000, turnStartedAt: 1000 },
     { type: 'peer-disconnected', playerId: 'p2', graceRemainingMs: 25000 },
     { type: 'pong', t: 12345 },
   ];
