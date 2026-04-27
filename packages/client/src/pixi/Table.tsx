@@ -1,9 +1,10 @@
+import { useRef } from 'react';
+import type { Container } from 'pixi.js';
 import { CARD_WIDTH, Card as CardSprite } from './Card';
-import { DEFENSE_OFFSET_X, DEFENSE_OFFSET_Y, fanPositions, TABLE_SLOT_GAP } from '../game/layout';
+import { fanPositions } from '../game/layout';
 import type { TableSlot } from '@durak/shared';
-
-const OUTLINE_BEATS = 0x4caf50;
-const OUTLINE_FAILS = 0xe5484d;
+import { theme } from '../theme';
+import { useGsapEntry } from '../hooks/useGsap';
 
 interface TableProps {
   readonly slots: readonly TableSlot[];
@@ -14,6 +15,37 @@ interface TableProps {
   readonly focusedTargetState?: 'beats' | 'fails' | null;
 }
 
+interface SlotProps {
+  readonly slot: TableSlot;
+  readonly x: number;
+  readonly focused: boolean;
+  readonly overrideColor?: number;
+}
+
+function TableSlotView({ slot, x, focused, overrideColor }: SlotProps) {
+  const ref = useRef<Container>(null);
+  useGsapEntry(ref, { fromScale: 0.7, toScale: 1, duration: theme.duration.snap });
+
+  return (
+    <pixiContainer ref={ref} x={x} y={0}>
+      <CardSprite
+        card={slot.attack}
+        x={0}
+        y={0}
+        hover={focused && !slot.defense}
+        {...(overrideColor !== undefined && { outlineOverride: overrideColor })}
+      />
+      {slot.defense && (
+        <CardSprite
+          card={slot.defense}
+          x={theme.layout.defenseOffsetX}
+          y={theme.layout.defenseOffsetY}
+        />
+      )}
+    </pixiContainer>
+  );
+}
+
 export function Table({
   slots,
   x,
@@ -22,7 +54,7 @@ export function Table({
   focusedAttackIndex,
   focusedTargetState,
 }: TableProps) {
-  const slotWidth = CARD_WIDTH + TABLE_SLOT_GAP;
+  const slotWidth = CARD_WIDTH + theme.layout.tableSlotGap;
   const totalWidth = Math.min(areaWidth, slots.length * slotWidth);
   const positions = fanPositions(slots.length, totalWidth);
 
@@ -34,23 +66,18 @@ export function Table({
         const focused = focusedAttackIndex === i;
         const overrideColor =
           focused && focusedTargetState === 'beats'
-            ? OUTLINE_BEATS
+            ? theme.color.targetBeats
             : focused && focusedTargetState === 'fails'
-              ? OUTLINE_FAILS
+              ? theme.color.targetFails
               : undefined;
         return (
-          <pixiContainer key={i} x={pos.x} y={0}>
-            <CardSprite
-              card={slot.attack}
-              x={0}
-              y={0}
-              hover={focused && !slot.defense}
-              {...(overrideColor !== undefined && { outlineOverride: overrideColor })}
-            />
-            {slot.defense && (
-              <CardSprite card={slot.defense} x={DEFENSE_OFFSET_X} y={DEFENSE_OFFSET_Y} />
-            )}
-          </pixiContainer>
+          <TableSlotView
+            key={`${slot.attack.rank}-${slot.attack.suit}`}
+            slot={slot}
+            x={pos.x}
+            focused={focused}
+            {...(overrideColor !== undefined && { overrideColor })}
+          />
         );
       })}
     </pixiContainer>

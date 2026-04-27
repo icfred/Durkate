@@ -1,10 +1,10 @@
 import { useCallback } from 'react';
 import type { Graphics } from 'pixi.js';
 import type { Card as CardData, Suit } from '@durak/shared';
+import { theme } from '../theme';
 
-export const CARD_WIDTH = 80;
-export const CARD_HEIGHT = 120;
-const CARD_RADIUS = 8;
+export const CARD_WIDTH = theme.card.width;
+export const CARD_HEIGHT = theme.card.height;
 
 const SUIT_GLYPH: Record<Suit, string> = {
   hearts: '♥',
@@ -14,18 +14,11 @@ const SUIT_GLYPH: Record<Suit, string> = {
 };
 
 const SUIT_COLOR: Record<Suit, number> = {
-  hearts: 0xc83232,
-  diamonds: 0xc83232,
-  clubs: 0x202020,
-  spades: 0x202020,
+  hearts: theme.color.suitRed,
+  diamonds: theme.color.suitRed,
+  clubs: theme.color.suitBlack,
+  spades: theme.color.suitBlack,
 };
-
-const FACE_BG = 0xfafaf2;
-const BACK_BG = 0x2a2a3a;
-const BACK_PATTERN = 0x404068;
-const OUTLINE_DEFAULT = 0xc0c0c0;
-const OUTLINE_HOVER = 0xa0a0a0;
-const OUTLINE_SELECTED = 0x4a90e2;
 
 interface CardProps {
   readonly card: CardData | undefined;
@@ -41,8 +34,6 @@ interface CardProps {
   readonly onPointerLeave?: () => void;
 }
 
-const ILLEGAL_ALPHA = 0.4;
-
 export function Card({
   card,
   x,
@@ -57,19 +48,23 @@ export function Card({
   onPointerLeave,
 }: CardProps) {
   const lift = selected ? 20 : hover ? 10 : 0;
-  const baseOutline = selected ? OUTLINE_SELECTED : hover ? OUTLINE_HOVER : OUTLINE_DEFAULT;
+  const baseOutline = selected
+    ? theme.color.cardOutlineSelected
+    : hover
+      ? theme.color.cardOutlineHover
+      : theme.color.cardOutlineDefault;
   const outline = outlineOverride ?? baseOutline;
   const outlineWidth = outlineOverride ? 3 : selected ? 3 : hover ? 2 : 1;
-  const alpha = legal ? alphaScale : ILLEGAL_ALPHA;
+  const alpha = legal ? alphaScale : theme.card.illegalAlpha;
 
   const draw = useCallback(
     (g: Graphics) => {
       g.clear();
-      g.roundRect(0, 0, CARD_WIDTH, CARD_HEIGHT, CARD_RADIUS)
-        .fill(card ? FACE_BG : BACK_BG)
+      g.roundRect(0, 0, CARD_WIDTH, CARD_HEIGHT, theme.card.radius)
+        .fill(card ? theme.color.cardFace : theme.color.cardBack)
         .stroke({ color: outline, width: outlineWidth });
       if (!card) {
-        g.roundRect(8, 8, CARD_WIDTH - 16, CARD_HEIGHT - 16, 4).fill(BACK_PATTERN);
+        g.roundRect(8, 8, CARD_WIDTH - 16, CARD_HEIGHT - 16, 4).fill(theme.color.cardBackPattern);
       }
     },
     [card, outline, outlineWidth],

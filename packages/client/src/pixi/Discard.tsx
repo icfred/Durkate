@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import type { Graphics } from 'pixi.js';
 import { CARD_HEIGHT, CARD_WIDTH, Card } from './Card';
+import { theme } from '../theme';
 
 interface DiscardProps {
   readonly count: number;
@@ -26,7 +27,10 @@ export function Discard({ count, x, y }: DiscardProps) {
         <pixiGraphics
           draw={(g) => {
             g.clear();
-            g.roundRect(0, 0, CARD_WIDTH, CARD_HEIGHT, 8).stroke({ color: 0x303040, width: 1 });
+            g.roundRect(0, 0, CARD_WIDTH, CARD_HEIGHT, theme.card.radius).stroke({
+              color: theme.color.border,
+              width: 1,
+            });
           }}
         />
       ) : (
@@ -41,7 +45,7 @@ export function Discard({ count, x, y }: DiscardProps) {
           x={CARD_WIDTH / 2}
           y={12}
           anchor={0.5}
-          style={{ fontSize: 12, fill: 0xffffff }}
+          style={{ fontSize: 12, fill: theme.color.text }}
         />
       </pixiContainer>
     </pixiContainer>

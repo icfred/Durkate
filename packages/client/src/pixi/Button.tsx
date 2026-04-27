@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { Graphics } from 'pixi.js';
+import { theme } from '../theme';
+import { useSfx } from '../audio/useSfx';
 
 interface ButtonProps {
   readonly label: string;
@@ -24,12 +26,19 @@ export function Button({
   onClick,
 }: ButtonProps) {
   const [hovered, setHovered] = useState(false);
+  const sfx = useSfx();
 
   const draw = useCallback(
     (g: Graphics) => {
       g.clear();
-      const fill = !enabled ? 0x1d1d28 : hovered ? 0x404060 : 0x2a2a40;
-      g.roundRect(0, 0, width, height, 4).fill(fill).stroke({ color: 0x404060, width: 1 });
+      const fill = !enabled
+        ? theme.color.panelDisabled
+        : hovered
+          ? theme.color.panelHover
+          : theme.color.panel;
+      g.roundRect(0, 0, width, height, 4)
+        .fill(fill)
+        .stroke({ color: theme.color.border, width: 1 });
     },
     [enabled, hovered, width, height],
   );
@@ -42,7 +51,10 @@ export function Button({
       cursor={enabled ? 'pointer' : 'default'}
       alpha={enabled ? 1 : 0.5}
       {...(enabled && {
-        onClick,
+        onClick: () => {
+          sfx('ui-click');
+          onClick();
+        },
         onPointerEnter: () => {
           setHovered(true);
         },
@@ -57,7 +69,7 @@ export function Button({
         x={width / 2}
         y={height / 2}
         anchor={0.5}
-        style={{ fontSize: 13, fill: 0xddddee }}
+        style={{ fontSize: 13, fill: theme.color.text }}
       />
     </pixiContainer>
   );

@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import type { Graphics } from 'pixi.js';
+import { theme } from '../theme';
 
 interface PhaseBadgeProps {
   readonly text: string;
@@ -9,9 +10,9 @@ interface PhaseBadgeProps {
 }
 
 const ACCENT_COLOR: Record<NonNullable<PhaseBadgeProps['accent']>, number> = {
-  you: 0x4caf50,
-  opponent: 0xc83232,
-  neutral: 0x808090,
+  you: theme.color.accentYou,
+  opponent: theme.color.accentOpponent,
+  neutral: theme.color.accentNeutral,
 };
 
 export function PhaseBadge({ text, x, y, accent = 'neutral' }: PhaseBadgeProps) {
@@ -36,7 +37,7 @@ export function PhaseBadge({ text, x, y, accent = 'neutral' }: PhaseBadgeProps) 
         anchor={0.5}
         style={{
           fontSize: 16,
-          fill: 0xeeeeee,
+          fill: theme.color.text,
           fontWeight: 'bold',
           letterSpacing: 2,
         }}
