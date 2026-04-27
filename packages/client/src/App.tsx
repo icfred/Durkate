@@ -1,60 +1,83 @@
 import { useState } from 'react';
-import { PROJECT_NAME } from '@durak/shared';
+import { Application } from '@pixi/react';
+import type { Card as CardData } from '@durak/shared';
+import './pixi/setup';
+import { Card, CARD_WIDTH } from './pixi/Card';
 
-const WORKER_URL = import.meta.env.VITE_WORKER_URL ?? 'ws://localhost:8787/ws';
+interface Sample {
+  readonly card?: CardData;
+  readonly label: string;
+}
 
-type Status = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
+const SAMPLES: readonly Sample[] = [
+  { card: { rank: 'A', suit: 'spades' }, label: 'A♠' },
+  { card: { rank: 'K', suit: 'hearts' }, label: 'K♥' },
+  { card: { rank: 'Q', suit: 'diamonds' }, label: 'Q♦' },
+  { card: { rank: '10', suit: 'clubs' }, label: '10♣' },
+  { label: 'back' },
+];
 
 export function App() {
-  const [status, setStatus] = useState<Status>('idle');
-  const [latencyMs, setLatencyMs] = useState<number | null>(null);
-  const [reply, setReply] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
 
-  const ping = () => {
-    setStatus('connecting');
-    setLatencyMs(null);
-    setReply(null);
-
-    const ws = new WebSocket(WORKER_URL);
-    let sentAt = 0;
-
-    ws.addEventListener('open', () => {
-      setStatus('open');
-      sentAt = performance.now();
-      ws.send('ping');
-    });
-
-    ws.addEventListener('message', (event: MessageEvent) => {
-      const data = typeof event.data === 'string' ? event.data : '<binary>';
-      setLatencyMs(Math.round(performance.now() - sentAt));
-      setReply(data);
-      ws.close();
-    });
-
-    ws.addEventListener('error', () => setStatus('error'));
-    ws.addEventListener('close', () => setStatus((prev) => (prev === 'open' ? 'closed' : prev)));
-  };
+  const stageWidth = 20 + SAMPLES.length * (CARD_WIDTH + 20);
+  const stageHeight = 220;
 
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', padding: '2rem', maxWidth: 480 }}>
-      <h1>{PROJECT_NAME}</h1>
-      <p style={{ color: '#666', fontSize: 14 }}>
-        Worker: <code>{WORKER_URL}</code>
+    <main
+      style={{
+        fontFamily: 'system-ui, sans-serif',
+        padding: '1.5rem',
+        color: '#ddd',
+        background: '#0e0e14',
+        minHeight: '100vh',
+      }}
+    >
+      <h1 style={{ margin: 0, fontSize: 22 }}>durak</h1>
+      <p style={{ color: '#888', fontSize: 13, marginTop: 4 }}>
+        m2/1: card primitives. hover or click to test states.
       </p>
 
-      <button
-        onClick={ping}
-        disabled={status === 'connecting' || status === 'open'}
-        style={{ padding: '0.5rem 1rem', fontSize: 14 }}
-      >
-        ping
-      </button>
+      <div style={{ marginTop: 24 }}>
+        <Application width={stageWidth} height={stageHeight} background={0x16161e} antialias>
+          {SAMPLES.map((s, i) => (
+            <Card
+              key={i}
+              card={s.card}
+              x={20 + i * (CARD_WIDTH + 20)}
+              y={70}
+              hover={hovered === i}
+              selected={selected === i}
+              onPointerEnter={() => {
+                setHovered(i);
+              }}
+              onPointerLeave={() => {
+                setHovered((h) => (h === i ? null : h));
+              }}
+              onClick={() => {
+                setSelected((s2) => (s2 === i ? null : i));
+              }}
+            />
+          ))}
+        </Application>
 
-      <pre style={{ marginTop: '1rem', background: '#f5f5f5', padding: '0.75rem', fontSize: 13 }}>
-        status: {status}
-        {'\n'}reply: {reply ?? '—'}
-        {'\n'}latency: {latencyMs !== null ? `${latencyMs.toString()} ms` : '—'}
-      </pre>
+        <div style={{ marginTop: 12, fontSize: 13, color: '#888' }}>
+          {SAMPLES.map((s, i) => (
+            <span
+              key={i}
+              style={{
+                display: 'inline-block',
+                width: CARD_WIDTH + 20,
+                textAlign: 'center',
+                paddingLeft: i === 0 ? 20 : 0,
+              }}
+            >
+              {s.label}
+            </span>
+          ))}
+        </div>
+      </div>
     </main>
   );
 }
