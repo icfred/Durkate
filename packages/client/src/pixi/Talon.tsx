@@ -22,7 +22,7 @@ export function Talon({ count, trumpCard, x, y }: TalonProps) {
     g.clear();
     g.roundRect(0, 0, CARD_WIDTH, 24, 4)
       .fill({ color: 0x000000, alpha: 0.55 })
-      .stroke({ color: 0xffffff20, width: 1 });
+      .stroke({ color: 0xffffff, alpha: 0.125, width: 1 });
   }, []);
 
   return (
