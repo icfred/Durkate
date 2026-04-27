@@ -3,12 +3,14 @@ import { useExtend } from '@pixi/react';
 import { Container, Graphics, Text } from 'pixi.js';
 import type { PlayerId } from '@durak/shared';
 import { AuthProvider } from './auth/AuthProvider';
+import { AuthScreen } from './screens/AuthScreen';
 import { MenuScreen } from './screens/MenuScreen';
 import { PracticeScreen } from './screens/PracticeScreen';
 import { NetworkedGameScreen } from './screens/NetworkedGameScreen';
 
 type Route =
   | { readonly type: 'menu' }
+  | { readonly type: 'auth' }
   | { readonly type: 'practice' }
   | { readonly type: 'networked'; readonly matchId: string; readonly localPlayerId: PlayerId };
 
@@ -31,8 +33,13 @@ function Routed() {
           onJoin={(code) => {
             setRoute({ type: 'networked', matchId: code, localPlayerId: 'p2' });
           }}
+          onSignIn={() => {
+            setRoute({ type: 'auth' });
+          }}
         />
       );
+    case 'auth':
+      return <AuthScreen onCancel={goMenu} />;
     case 'practice':
       return <PracticeScreen onExit={goMenu} />;
     case 'networked':

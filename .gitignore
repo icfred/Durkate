@@ -18,10 +18,12 @@ coverage/
 .turbo/
 *.tsbuildinfo
 
-# Env / secrets — Vite convention: *.local files are private, the rest can be committed
+# Env / secrets
+# Note: even Firebase web API keys (technically public identifiers) get flagged
+# by GitHub's secret scanner — keep all .env* files out of the repo.
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
 # Cloudflare / Firebase local
 .wrangler/

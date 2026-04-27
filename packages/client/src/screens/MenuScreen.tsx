@@ -1,4 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
+import { signOut } from 'firebase/auth';
+import { useAuth } from '../auth/useAuth';
+import { getFirebaseAuth } from '../auth/firebase';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const REFRESH_INTERVAL_MS = 3000;
@@ -28,9 +31,11 @@ interface MenuScreenProps {
   readonly onPractice: () => void;
   readonly onHost: (code: string) => void;
   readonly onJoin: (code: string) => void;
+  readonly onSignIn: () => void;
 }
 
-export function MenuScreen({ onPractice, onHost, onJoin }: MenuScreenProps) {
+export function MenuScreen({ onPractice, onHost, onJoin, onSignIn }: MenuScreenProps) {
+  const auth = useAuth();
   const [joinCode, setJoinCode] = useState('');
   const [lobbies, setLobbies] = useState<Lobby[]>([]);
   const [lobbyError, setLobbyError] = useState<string | null>(null);
@@ -68,6 +73,29 @@ export function MenuScreen({ onPractice, onHost, onJoin }: MenuScreenProps) {
       <div style={panelStyle}>
         <h1 style={titleStyle}>durak</h1>
         <p style={taglineStyle}>fast, snappy, online.</p>
+
+        <div style={authRowStyle}>
+          {auth.status === 'authenticated' && auth.user ? (
+            <>
+              <span style={{ color: '#aaa', fontSize: 13 }}>
+                {auth.user.displayName ?? auth.user.email ?? 'signed in'}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  void signOut(getFirebaseAuth());
+                }}
+                style={signLinkStyle}
+              >
+                sign out
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={onSignIn} style={signLinkStyle}>
+              sign in / create account
+            </button>
+          )}
+        </div>
 
         <button type="button" onClick={onPractice} style={primaryBtn}>
           practice (vs bot)
@@ -263,4 +291,23 @@ const lobbyRowStyle: CSSProperties = {
 const lobbyCodeStyle: CSSProperties = {
   fontFamily: 'ui-monospace, monospace',
   letterSpacing: 4,
+};
+
+const authRowStyle: CSSProperties = {
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  marginBottom: 12,
+  paddingBottom: 12,
+  borderBottom: '1px solid #303040',
+};
+
+const signLinkStyle: CSSProperties = {
+  background: 'transparent',
+  color: '#888',
+  border: 'none',
+  cursor: 'pointer',
+  fontSize: 13,
+  textDecoration: 'underline',
+  padding: 0,
 };
