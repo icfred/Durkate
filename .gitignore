@@ -18,10 +18,10 @@ coverage/
 .turbo/
 *.tsbuildinfo
 
-# Env / secrets
+# Env / secrets — Vite convention: *.local files are private, the rest can be committed
 .env
-.env.*
-!.env.example
+.env.local
+.env.*.local
 
 # Cloudflare / Firebase local
 .wrangler/

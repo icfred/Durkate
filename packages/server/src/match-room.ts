@@ -16,7 +16,6 @@ export class MatchRoom {
     const server = pair[1];
 
     server.accept();
-    server.send(`${PROJECT_NAME}: connected`);
     server.addEventListener('message', (event: MessageEvent) => {
       const data = typeof event.data === 'string' ? event.data : '<binary>';
       server.send(`${PROJECT_NAME}: hello, ${data}`);
