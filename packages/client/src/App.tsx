@@ -22,6 +22,8 @@ import { Table } from './pixi/Table';
 import { Talon } from './pixi/Talon';
 import { Discard } from './pixi/Discard';
 import { useGameInput } from './hooks/useGameInput';
+import { computeHints, reasonCardIllegal, targetStateFor } from './game/hints';
+import { HudPrompt } from './ui/HudPrompt';
 
 const PLAYER_IDS = ['human', 'bot'] as const;
 const LOCAL_PLAYER_ID = 'human';
@@ -44,6 +46,8 @@ export function App() {
   const opponent = game.view.opponents[0];
   const opponentCardCount = opponent?.cardCount ?? 0;
 
+  const hints = computeHints(game.state, LOCAL_PLAYER_ID);
+
   const isMyAttack = !game.outcome.ended && game.state.attackerId === LOCAL_PLAYER_ID;
   const isMyDefense = !game.outcome.ended && game.state.defenderId === LOCAL_PLAYER_ID;
   const phase = game.outcome.ended
@@ -53,6 +57,28 @@ export function App() {
       : isMyDefense
         ? 'your defense'
         : 'waiting…';
+
+  const focusCard =
+    input.selectedIndex !== null
+      ? input.displayedHand[input.selectedIndex]
+      : input.hoveredIndex !== null
+        ? input.displayedHand[input.hoveredIndex]
+        : undefined;
+  const focusedTargetState = targetStateFor(
+    game.view,
+    focusCard,
+    LOCAL_PLAYER_ID,
+    input.focusedAttackIndex,
+  );
+
+  const hoveredCard =
+    input.hoveredIndex !== null ? input.displayedHand[input.hoveredIndex] : undefined;
+  const hoveredReason = hoveredCard
+    ? reasonCardIllegal(game.view, hoveredCard, LOCAL_PLAYER_ID, hints, input.focusedAttackIndex)
+    : null;
+
+  const promptText = hoveredReason ?? hints.stuckPrompt;
+  const promptTone: 'neutral' | 'warn' = hoveredReason ? 'warn' : 'neutral';
 
   return (
     <main
@@ -81,20 +107,10 @@ export function App() {
             </p>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button
-              type="button"
-              onClick={input.take}
-              disabled={!isMyDefense || game.view.table.length === 0}
-              style={btnStyle}
-            >
+            <button type="button" onClick={input.take} disabled={!hints.canTake} style={btnStyle}>
               take (T)
             </button>
-            <button
-              type="button"
-              onClick={input.pass}
-              disabled={isMyDefense || game.view.table.length === 0}
-              style={btnStyle}
-            >
+            <button type="button" onClick={input.pass} disabled={!hints.canPass} style={btnStyle}>
               pass (P)
             </button>
             <button type="button" onClick={input.cycleSortMode} style={btnStyle}>
@@ -114,41 +130,46 @@ export function App() {
           </div>
         </header>
 
-        <Application width={CANVAS_WIDTH} height={CANVAS_HEIGHT} background={0x16161e} antialias>
-          <OpponentHand
-            cardCount={opponentCardCount}
-            x={OPPONENT_HAND_AREA_X}
-            y={OPPONENT_HAND_Y}
-          />
-          <Talon
-            count={game.view.talonSize}
-            trumpCard={game.view.trumpCard}
-            x={TALON_X}
-            y={TALON_Y}
-          />
-          <Discard count={game.view.discardSize} x={DISCARD_X} y={DISCARD_Y} />
-          <Table
-            slots={game.view.table}
-            x={TABLE_AREA_X}
-            y={TABLE_Y}
-            {...(isMyDefense && { focusedAttackIndex: input.focusedAttackIndex })}
-          />
-          <Hand
-            cards={input.displayedHand}
-            x={HAND_AREA_X}
-            y={HAND_Y}
-            {...(input.selectedIndex !== null && { selectedIndex: input.selectedIndex })}
-            {...(input.hoveredIndex !== null && { hoveredIndex: input.hoveredIndex })}
-            onCardClick={(i) => {
-              if (input.selectedIndex === i) {
-                input.commit();
-              } else {
-                input.selectCard(i);
-              }
-            }}
-            onCardHover={input.setHoveredIndex}
-          />
-        </Application>
+        <div style={{ position: 'relative' }}>
+          <Application width={CANVAS_WIDTH} height={CANVAS_HEIGHT} background={0x16161e} antialias>
+            <OpponentHand
+              cardCount={opponentCardCount}
+              x={OPPONENT_HAND_AREA_X}
+              y={OPPONENT_HAND_Y}
+            />
+            <Talon
+              count={game.view.talonSize}
+              trumpCard={game.view.trumpCard}
+              x={TALON_X}
+              y={TALON_Y}
+            />
+            <Discard count={game.view.discardSize} x={DISCARD_X} y={DISCARD_Y} />
+            <Table
+              slots={game.view.table}
+              x={TABLE_AREA_X}
+              y={TABLE_Y}
+              {...(isMyDefense && { focusedAttackIndex: input.focusedAttackIndex })}
+              {...(focusedTargetState && { focusedTargetState })}
+            />
+            <Hand
+              cards={input.displayedHand}
+              x={HAND_AREA_X}
+              y={HAND_Y}
+              {...(input.selectedIndex !== null && { selectedIndex: input.selectedIndex })}
+              {...(input.hoveredIndex !== null && { hoveredIndex: input.hoveredIndex })}
+              legalCardKeys={hints.legalCardKeys}
+              onCardClick={(i) => {
+                if (input.selectedIndex === i) {
+                  input.commit();
+                } else {
+                  input.selectCard(i);
+                }
+              }}
+              onCardHover={input.setHoveredIndex}
+            />
+          </Application>
+          <HudPrompt text={promptText} tone={promptTone} />
+        </div>
 
         <footer style={{ marginTop: 12, fontSize: 12, color: '#666' }}>
           ←/→ select card · ↑/↓ pick attack to defend · enter/space commit · C sort · T take · P

@@ -1,6 +1,9 @@
 import { fanPositions, HAND_AREA_WIDTH } from '../game/layout';
 import type { Card as CardData } from '@durak/shared';
 import { Card } from './Card';
+import { usePulseAlpha } from '../hooks/usePulseAlpha';
+
+const cardKey = (c: CardData): string => `${c.rank}|${c.suit}`;
 
 interface HandProps {
   readonly cards: readonly CardData[];
@@ -8,6 +11,7 @@ interface HandProps {
   readonly y: number;
   readonly selectedIndex?: number;
   readonly hoveredIndex?: number;
+  readonly legalCardKeys?: ReadonlySet<string>;
   readonly onCardClick?: (index: number) => void;
   readonly onCardHover?: (index: number | null) => void;
 }
@@ -18,15 +22,19 @@ export function Hand({
   y,
   selectedIndex,
   hoveredIndex,
+  legalCardKeys,
   onCardClick,
   onCardHover,
 }: HandProps) {
   const positions = fanPositions(cards.length, HAND_AREA_WIDTH);
+  const pulseAlpha = usePulseAlpha(1000, 0.88, 1.0);
+
   return (
     <pixiContainer x={x} y={y}>
       {cards.map((c, i) => {
         const pos = positions[i];
         if (!pos) return null;
+        const legal = legalCardKeys ? legalCardKeys.has(cardKey(c)) : true;
         return (
           <Card
             key={`${c.rank}-${c.suit}`}
@@ -35,6 +43,8 @@ export function Hand({
             y={0}
             selected={selectedIndex === i}
             hover={hoveredIndex === i}
+            legal={legal}
+            alphaScale={legal ? pulseAlpha : 1}
             {...(onCardClick && {
               onClick: () => {
                 onCardClick(i);

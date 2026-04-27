@@ -33,10 +33,15 @@ interface CardProps {
   readonly y: number;
   readonly hover?: boolean;
   readonly selected?: boolean;
+  readonly legal?: boolean;
+  readonly alphaScale?: number;
+  readonly outlineOverride?: number;
   readonly onClick?: () => void;
   readonly onPointerEnter?: () => void;
   readonly onPointerLeave?: () => void;
 }
+
+const ILLEGAL_ALPHA = 0.4;
 
 export function Card({
   card,
@@ -44,13 +49,18 @@ export function Card({
   y,
   hover = false,
   selected = false,
+  legal = true,
+  alphaScale = 1,
+  outlineOverride,
   onClick,
   onPointerEnter,
   onPointerLeave,
 }: CardProps) {
   const lift = selected ? 20 : hover ? 10 : 0;
-  const outline = selected ? OUTLINE_SELECTED : hover ? OUTLINE_HOVER : OUTLINE_DEFAULT;
-  const outlineWidth = selected ? 3 : hover ? 2 : 1;
+  const baseOutline = selected ? OUTLINE_SELECTED : hover ? OUTLINE_HOVER : OUTLINE_DEFAULT;
+  const outline = outlineOverride ?? baseOutline;
+  const outlineWidth = outlineOverride ? 3 : selected ? 3 : hover ? 2 : 1;
+  const alpha = legal ? alphaScale : ILLEGAL_ALPHA;
 
   const draw = useCallback(
     (g: Graphics) => {
@@ -71,6 +81,7 @@ export function Card({
     <pixiContainer
       x={x}
       y={y - lift}
+      alpha={alpha}
       eventMode={interactive ? 'static' : 'passive'}
       cursor={interactive ? 'pointer' : 'default'}
       {...(onClick && { onClick })}
