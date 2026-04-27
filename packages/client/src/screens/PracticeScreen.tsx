@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useLocalGame } from '../game/useLocalGame';
+import { useDifficulty } from '../game/useDifficulty';
 import { GameTable } from './GameTable';
 
 const PLAYER_IDS = ['human', 'bot'] as const;
@@ -11,10 +12,12 @@ interface PracticeScreenProps {
 
 export function PracticeScreen({ onExit }: PracticeScreenProps) {
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1_000_000));
+  const [difficulty] = useDifficulty();
   const game = useLocalGame({
     playerIds: PLAYER_IDS,
     localPlayerId: LOCAL_PLAYER_ID,
     seed,
+    difficulty,
   });
 
   return (
@@ -26,7 +29,7 @@ export function PracticeScreen({ onExit }: PracticeScreenProps) {
       localPlayerId={LOCAL_PLAYER_ID}
       dispatch={game.dispatch}
       clock={null}
-      displayNames={{ human: 'you', bot: 'bot' }}
+      displayNames={{ human: 'you', bot: `bot · ${difficulty}` }}
       onAction={() => {
         if (game.outcome.ended) {
           onExit();

@@ -1,6 +1,8 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { signOut } from 'firebase/auth';
+import { ALL_DIFFICULTIES } from '@durak/shared';
 import { useUserProfile } from '../auth/useUserProfile';
+import { useDifficulty } from '../game/useDifficulty';
 import { getFirebaseAuth } from '../auth/firebase';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -35,6 +37,7 @@ interface MenuScreenProps {
 
 export function MenuScreen({ onPractice, onHost, onJoin }: MenuScreenProps) {
   const { profile, updateDisplayName } = useUserProfile();
+  const [difficulty, setDifficulty] = useDifficulty();
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
   const [joinCode, setJoinCode] = useState('');
@@ -124,8 +127,27 @@ export function MenuScreen({ onPractice, onHost, onJoin }: MenuScreenProps) {
           </button>
         </div>
 
+        <div style={difficultyRowStyle}>
+          {ALL_DIFFICULTIES.map((d) => (
+            <button
+              key={d}
+              type="button"
+              onClick={() => {
+                setDifficulty(d);
+              }}
+              style={{
+                ...difficultyBtnStyle,
+                background: difficulty === d ? '#404060' : '#1d1d28',
+                color: difficulty === d ? '#fff' : '#888',
+                borderColor: difficulty === d ? '#5a5a80' : '#303040',
+              }}
+            >
+              {d}
+            </button>
+          ))}
+        </div>
         <button type="button" onClick={onPractice} style={primaryBtn}>
-          practice (vs bot)
+          practice (vs {difficulty} bot)
         </button>
 
         <button
@@ -264,6 +286,23 @@ const inputStyle: CSSProperties = {
   fontFamily: 'ui-monospace, monospace',
   letterSpacing: 4,
   textTransform: 'uppercase',
+};
+
+const difficultyRowStyle: CSSProperties = {
+  display: 'flex',
+  gap: 4,
+  marginTop: 16,
+};
+
+const difficultyBtnStyle: CSSProperties = {
+  flex: 1,
+  padding: '0.4rem 0.6rem',
+  border: '1px solid #303040',
+  borderRadius: 4,
+  cursor: 'pointer',
+  fontSize: 12,
+  textTransform: 'uppercase',
+  letterSpacing: 1,
 };
 
 const lobbiesPanelStyle: CSSProperties = {

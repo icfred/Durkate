@@ -3,9 +3,11 @@ import {
   applyMove,
   createGame,
   getOutcome,
+  pickBotMove,
   previewMove,
   seededRng,
   viewFor,
+  type Difficulty,
   type GameState,
   type Move,
   type Outcome,
@@ -13,12 +15,13 @@ import {
   type PlayerView,
   type Rng,
 } from '@durak/shared';
-import { findBotToAct, pickRandomMove } from './stubBot';
+import { findBotToAct } from './stubBot';
 
 interface UseLocalGameOptions {
   readonly playerIds: readonly PlayerId[];
   readonly localPlayerId: PlayerId;
   readonly seed: number;
+  readonly difficulty?: Difficulty;
   readonly botDelayMinMs?: number;
   readonly botDelayMaxMs?: number;
   readonly roundEndDelayMs?: number;
@@ -42,6 +45,7 @@ export const useLocalGame = (opts: UseLocalGameOptions): UseLocalGameResult => {
     playerIds,
     localPlayerId,
     seed,
+    difficulty = 'medium',
     botDelayMinMs = DEFAULT_BOT_DELAY_MIN,
     botDelayMaxMs = DEFAULT_BOT_DELAY_MAX,
     roundEndDelayMs = DEFAULT_ROUND_END_DELAY,
@@ -118,8 +122,7 @@ export const useLocalGame = (opts: UseLocalGameOptions): UseLocalGameResult => {
     const delay = botDelayMinMs + Math.floor(rngRef.current.next() * span);
     botTimerRef.current = setTimeout(() => {
       botTimerRef.current = null;
-      // Use the latest committed state in case it changed; pickRandomMove + dispatch via the same mechanism.
-      const move = pickRandomMove(committed, botId, rngRef.current);
+      const move = pickBotMove(committed, botId, difficulty, rngRef.current);
       if (!move) return;
       dispatch(move);
     }, delay);
@@ -128,6 +131,7 @@ export const useLocalGame = (opts: UseLocalGameOptions): UseLocalGameResult => {
     committed,
     pendingResolution,
     localPlayerId,
+    difficulty,
     botDelayMinMs,
     botDelayMaxMs,
     dispatch,
