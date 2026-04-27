@@ -23,13 +23,40 @@ service cloud.firestore {
     //   server-authoritative. The Worker writes them via the admin SDK
     //   (service account), which bypasses rules. Clients can update
     //   displayName / username / email but can't grant themselves currency.
+    //   Equipped-cosmetic changes are allowed but each chosen itemId must
+    //   exist in the user's inventory subcollection — keeps clients honest
+    //   without a worker round-trip.
     match /users/{userId} {
       allow read, create: if request.auth != null && request.auth.uid == userId;
       allow update: if request.auth != null
         && request.auth.uid == userId
         && !request.resource.data.diff(resource.data).affectedKeys()
-            .hasAny(['coins', 'xp', 'lastTopUpAt', 'lastPracticeAwardAt']);
+            .hasAny(['coins', 'xp', 'lastTopUpAt', 'lastPracticeAwardAt'])
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['equippedCosmetics'])
+          || (
+            exists(/databases/$(database)/documents/users/$(userId)/inventory/$(request.resource.data.equippedCosmetics.avatar))
+            && exists(/databases/$(database)/documents/users/$(userId)/inventory/$(request.resource.data.equippedCosmetics.cardBack))
+            && exists(/databases/$(database)/documents/users/$(userId)/inventory/$(request.resource.data.equippedCosmetics.banner))
+            && exists(/databases/$(database)/documents/users/$(userId)/inventory/$(request.resource.data.equippedCosmetics.felt))
+          )
+        );
       allow delete: if false;
+    }
+
+    // Cosmetic inventory:
+    // - Read own.
+    // - Self-create allowed only for the four default-unlock items at signup
+    //   (we seed them client-side via a batched write). Every other item
+    //   must be granted by the worker (service-account writes bypass rules).
+    // - Updates and deletes blocked.
+    match /users/{userId}/inventory/{itemId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && itemId in ['av_kosmonavt', 'cb_geometric', 'bn_paper', 'tf_casino']
+        && request.resource.data.itemId == itemId;
+      allow update, delete: if false;
     }
 
     // Per-mode ratings:

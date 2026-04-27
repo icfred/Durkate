@@ -1,5 +1,10 @@
 import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { ACTIVE_MODES, INITIAL_ECONOMY, INITIAL_RATING } from '@durak/shared';
+import {
+  ACTIVE_MODES,
+  DEFAULT_UNLOCKS,
+  INITIAL_ECONOMY,
+  INITIAL_RATING,
+} from '@durak/shared';
 import { getFirebaseDb } from './firebase';
 import { normalizeUsername } from './usernames';
 
@@ -42,6 +47,7 @@ export const createUserProfile = async ({
     xp: INITIAL_ECONOMY.xp,
     lastTopUpAt: INITIAL_ECONOMY.lastTopUpAt,
     lastPracticeAwardAt: INITIAL_ECONOMY.lastPracticeAwardAt,
+    equippedCosmetics: { ...DEFAULT_UNLOCKS },
     createdAt: serverTimestamp(),
   });
 
@@ -49,6 +55,23 @@ export const createUserProfile = async ({
     batch.set(doc(db, 'users', uid, 'ratings', mode), {
       ...INITIAL_RATING,
       updatedAt: serverTimestamp(),
+    });
+  }
+
+  // Seed the inventory with the four default unlocks. Firestore rules only
+  // allow self-create on these specific itemIds; everything else must be
+  // granted by the worker (service-account writes bypass rules).
+  const defaults = DEFAULT_UNLOCKS;
+  const defaultItemIds: readonly string[] = [
+    defaults.avatar,
+    defaults.cardBack,
+    defaults.banner,
+    defaults.felt,
+  ];
+  for (const itemId of defaultItemIds) {
+    batch.set(doc(db, 'users', uid, 'inventory', itemId), {
+      itemId,
+      unlockedAt: serverTimestamp(),
     });
   }
 

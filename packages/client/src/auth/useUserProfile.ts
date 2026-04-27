@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { doc, onSnapshot, updateDoc, type DocumentData } from 'firebase/firestore';
+import {
+  DEFAULT_UNLOCKS,
+  type Category,
+  type EquippedCosmetics,
+} from '@durak/shared';
 import { useAuth } from './useAuth';
 import { getFirebaseDb } from './firebase';
 
@@ -10,6 +15,7 @@ export interface UserProfile {
   readonly isGuest: boolean;
   readonly coins: number;
   readonly xp: number;
+  readonly equippedCosmetics: EquippedCosmetics;
 }
 
 export interface UseUserProfileResult {
@@ -17,7 +23,19 @@ export interface UseUserProfileResult {
   readonly loading: boolean;
   readonly error: string | null;
   readonly updateDisplayName: (name: string) => Promise<void>;
+  readonly equipCosmetic: (category: Category, itemId: string) => Promise<void>;
 }
+
+const parseEquipped = (data: DocumentData | undefined): EquippedCosmetics => {
+  const eq = data?.equippedCosmetics as Partial<EquippedCosmetics> | undefined;
+  if (!eq || typeof eq !== 'object') return { ...DEFAULT_UNLOCKS };
+  return {
+    avatar: typeof eq.avatar === 'string' ? eq.avatar : DEFAULT_UNLOCKS.avatar,
+    cardBack: typeof eq.cardBack === 'string' ? eq.cardBack : DEFAULT_UNLOCKS.cardBack,
+    banner: typeof eq.banner === 'string' ? eq.banner : DEFAULT_UNLOCKS.banner,
+    felt: typeof eq.felt === 'string' ? eq.felt : DEFAULT_UNLOCKS.felt,
+  };
+};
 
 const parseProfile = (data: DocumentData | undefined): UserProfile | null => {
   if (!data) return null;
@@ -29,6 +47,7 @@ const parseProfile = (data: DocumentData | undefined): UserProfile | null => {
     isGuest: data.isGuest === true,
     coins: typeof data.coins === 'number' ? data.coins : 0,
     xp: typeof data.xp === 'number' ? data.xp : 0,
+    equippedCosmetics: parseEquipped(data),
   };
 };
 
@@ -73,5 +92,19 @@ export const useUserProfile = (): UseUserProfileResult => {
     [auth.user],
   );
 
-  return { profile, loading, error, updateDisplayName };
+  const equipCosmetic = useCallback(
+    async (category: Category, itemId: string) => {
+      if (!auth.user || !profile) return;
+      const next: EquippedCosmetics = {
+        ...profile.equippedCosmetics,
+        [category]: itemId,
+      };
+      const db = getFirebaseDb();
+      const ref = doc(db, 'users', auth.user.uid);
+      await updateDoc(ref, { equippedCosmetics: next });
+    },
+    [auth.user, profile],
+  );
+
+  return { profile, loading, error, updateDisplayName, equipCosmetic };
 };
