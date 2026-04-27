@@ -5,7 +5,8 @@ Online Durak. Fast, browser-based, free to play.
 Work in progress.
 
 - Client: https://durak-icfred.web.app
-- Worker: https://durak-server.REDACTED.workers.dev
+- Worker: deployed at the Cloudflare workers.dev subdomain configured locally
+  (set `VITE_WORKER_BASE_URL` for the client build).
 
 ## Local dev
 
