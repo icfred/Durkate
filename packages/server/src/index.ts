@@ -1,5 +1,6 @@
 import { PROJECT_NAME } from '@durak/shared';
 import { handleAwardMatch, handleDailyTopup, type EconomyEnv } from './economy/endpoints';
+import { handleLootboxPurchase } from './economy/lootbox';
 import { parseServiceAccount } from './firestore/serviceAccount';
 
 export { MatchRoom } from './match-room';
@@ -53,7 +54,11 @@ export default {
       });
     }
 
-    if (url.pathname === '/me/award-match' || url.pathname === '/me/daily-topup') {
+    if (
+      url.pathname === '/me/award-match' ||
+      url.pathname === '/me/daily-topup' ||
+      url.pathname === '/me/lootbox/purchase'
+    ) {
       if (request.method !== 'POST') {
         return new Response('method not allowed', { status: 405, headers: CORS_HEADERS });
       }
@@ -61,7 +66,12 @@ export default {
       if (!econ) {
         return new Response('economy not configured', { status: 503, headers: CORS_HEADERS });
       }
-      const handler = url.pathname === '/me/award-match' ? handleAwardMatch : handleDailyTopup;
+      const handler =
+        url.pathname === '/me/award-match'
+          ? handleAwardMatch
+          : url.pathname === '/me/daily-topup'
+            ? handleDailyTopup
+            : handleLootboxPurchase;
       return handler(request, econ, CORS_HEADERS);
     }
 

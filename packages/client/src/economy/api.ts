@@ -44,6 +44,35 @@ export const postAwardMatch = async (
   return (await res.json()) as AwardMatchResponse;
 };
 
+export type LootboxPurchaseResponse =
+  | {
+      readonly itemId: string;
+      readonly rarity: 'common' | 'rare' | 'epic';
+      readonly category: 'avatar' | 'cardBack' | 'banner' | 'felt' | 'emote';
+      readonly name: string;
+      readonly coins: number;
+    }
+  | {
+      readonly refunded: true;
+      readonly coins: number;
+      readonly ownedCount: number;
+      readonly poolSize: number;
+    };
+
+export const postLootboxPurchase = async (): Promise<LootboxPurchaseResponse> => {
+  const token = await getIdToken();
+  if (!token) throw new Error('not signed in');
+  const res = await fetch(`${HTTP_BASE_URL}/me/lootbox/purchase`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`lootbox purchase failed: ${res.status.toString()} ${text}`);
+  }
+  return (await res.json()) as LootboxPurchaseResponse;
+};
+
 export interface DailyTopupResponse {
   readonly claimed: boolean;
   readonly coins: number;
