@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
-import type { CSSProperties } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import type { Outcome, PlayerId } from '@durak/shared';
+import { Button, Stamp } from './ds';
 
 interface EndScreenProps {
   readonly outcome: Outcome;
@@ -26,25 +26,27 @@ export function EndScreen({ outcome, localPlayerId, onPlayAgain }: EndScreenProp
   if (!outcome.ended) return null;
 
   const youAreDurak = outcome.durak === localPlayerId;
-  const headline = youAreDurak ? 'you are the durak' : 'you survived';
-  const subline = youAreDurak ? 'better luck next round' : `durak: ${outcome.durak ?? '?'}`;
+  const headline = youAreDurak ? 'you are the durak' : 'case closed — you survived';
   const winners = outcome.winners ?? [];
 
   return (
     <div style={overlayStyle}>
       <style>{stampKeyframes}</style>
       <div style={panelStyle}>
-        <div style={stampStyle}>ДУРАК</div>
-        <h2 style={{ margin: '0.5rem 0 0', fontSize: 22 }}>{headline}</h2>
-        <p style={{ color: '#aaa', fontSize: 14, marginTop: 6 }}>{subline}</p>
+        <div style={stampWrap}>
+          <Stamp color={youAreDurak ? 'red' : 'green'} rotate={-6} size={64}>
+            {youAreDurak ? 'ДУРАК' : 'BITA'}
+          </Stamp>
+        </div>
+        <h2 style={headlineStyle}>{headline}</h2>
         {winners.length > 0 && (
-          <p style={{ color: '#888', fontSize: 13, marginTop: 12 }}>
-            went out, in order: {winners.join(' → ')}
-          </p>
+          <p style={winnerLineStyle}>went out: {winners.join(' → ')}</p>
         )}
-        <button type="button" onClick={onPlayAgain} style={playAgainStyle}>
-          play again (enter)
-        </button>
+        <div style={actionRowStyle}>
+          <Button kind="primary" onClick={onPlayAgain} hotkey="↵">
+            play again
+          </Button>
+        </div>
       </div>
     </div>
   );
@@ -53,52 +55,61 @@ export function EndScreen({ outcome, localPlayerId, onPlayAgain }: EndScreenProp
 const overlayStyle: CSSProperties = {
   position: 'absolute',
   inset: 0,
-  background: 'rgba(8, 8, 14, 0.78)',
+  background: 'rgba(12, 13, 10, 0.78)',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
   zIndex: 10,
+  fontFamily: 'var(--font-typewriter)',
 };
 
 const panelStyle: CSSProperties = {
-  background: '#16161e',
-  border: '1px solid #303040',
-  borderRadius: 8,
-  padding: '2rem 2.5rem',
+  background: 'var(--paper-90)',
+  color: 'var(--ink-90)',
+  border: '1px solid var(--ink-100)',
+  boxShadow: 'var(--sh-paper-xl)',
+  padding: '40px 48px 28px',
   textAlign: 'center',
-  minWidth: 320,
-  color: '#ddd',
+  minWidth: 360,
+  position: 'relative',
 };
 
-const stampStyle: CSSProperties = {
-  display: 'inline-block',
-  fontFamily: 'Georgia, serif',
-  fontSize: 56,
+const stampWrap: CSSProperties = {
+  display: 'flex',
+  justifyContent: 'center',
+  marginBottom: 8,
+  animation: 'durak-stamp var(--d-stamp) var(--ease-stamp) both',
+};
+
+const headlineStyle: CSSProperties = {
+  margin: '12px 0 0',
+  fontFamily: 'var(--font-display)',
   fontWeight: 700,
-  color: '#c83232',
-  border: '4px solid #c83232',
-  padding: '0.4rem 1.2rem',
-  borderRadius: 6,
-  letterSpacing: 4,
-  transform: 'rotate(-6deg)',
-  animation: 'durak-stamp 360ms cubic-bezier(0.2, 1.4, 0.4, 1) both',
+  fontSize: 22,
+  letterSpacing: 'var(--ls-display)',
+  textTransform: 'uppercase',
+  color: 'var(--ink-100)',
 };
 
-const playAgainStyle: CSSProperties = {
+const winnerLineStyle: CSSProperties = {
+  fontFamily: 'var(--font-mono)',
+  fontSize: 11,
+  letterSpacing: 'var(--ls-mono)',
+  textTransform: 'uppercase',
+  color: 'var(--ink-70)',
+  marginTop: 12,
+};
+
+const actionRowStyle: CSSProperties = {
   marginTop: 20,
-  padding: '0.6rem 1.4rem',
-  background: '#2a2a40',
-  color: '#ddd',
-  border: '1px solid #404060',
-  borderRadius: 4,
-  cursor: 'pointer',
-  fontSize: 14,
+  display: 'flex',
+  justifyContent: 'center',
 };
 
 const stampKeyframes = `
 @keyframes durak-stamp {
-  0%   { transform: rotate(-6deg) scale(2.4); opacity: 0; }
-  60%  { transform: rotate(-6deg) scale(0.9); opacity: 1; }
-  100% { transform: rotate(-6deg) scale(1); opacity: 1; }
+  0%   { transform: scale(2.4); opacity: 0; }
+  60%  { transform: scale(0.95); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
 }
 `;

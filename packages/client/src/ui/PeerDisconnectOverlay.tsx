@@ -25,9 +25,9 @@ export function PeerDisconnectOverlay({ peerDisconnect }: PeerDisconnectOverlayP
   return (
     <div style={overlayStyle}>
       <div style={panelStyle}>
-        <div style={{ fontSize: 18, marginBottom: 8 }}>opponent disconnected</div>
-        <div style={{ color: '#aaa', fontSize: 14 }}>
-          forfeit in {remainingSec.toString()}s if they don't return
+        <div style={headlineStyle}>opponent off-line</div>
+        <div style={countdownStyle}>
+          forfeit in <span style={countNum}>{remainingSec.toString()}s</span>
         </div>
       </div>
     </div>
@@ -44,10 +44,35 @@ const overlayStyle: CSSProperties = {
 };
 
 const panelStyle: CSSProperties = {
-  background: 'rgba(180, 60, 60, 0.92)',
-  color: '#f5f5f5',
-  padding: '0.7rem 1.4rem',
-  borderRadius: 6,
+  background: 'var(--stamp-red)',
+  color: 'var(--paper-100)',
+  border: '1px solid var(--stamp-red-dark)',
+  boxShadow: 'var(--sh-paper)',
+  padding: '10px 18px',
   textAlign: 'center',
-  fontFamily: 'system-ui, sans-serif',
+};
+
+const headlineStyle: CSSProperties = {
+  fontFamily: 'var(--font-display)',
+  fontWeight: 700,
+  fontSize: 14,
+  letterSpacing: 'var(--ls-stamp)',
+  textTransform: 'uppercase',
+};
+
+const countdownStyle: CSSProperties = {
+  marginTop: 4,
+  fontFamily: 'var(--font-mono)',
+  fontSize: 11,
+  letterSpacing: 'var(--ls-mono)',
+  textTransform: 'uppercase',
+  color: 'var(--paper-80)',
+};
+
+const countNum: CSSProperties = {
+  fontFamily: 'var(--font-pixel)',
+  fontSize: 14,
+  letterSpacing: 0,
+  color: 'var(--paper-100)',
+  marginLeft: 4,
 };

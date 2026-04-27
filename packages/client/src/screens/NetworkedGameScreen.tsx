@@ -4,7 +4,7 @@ import { useUserProfile } from '../auth/useUserProfile';
 import { useNetworkedGame } from '../game/useNetworkedGame';
 import { GameTable } from './GameTable';
 import { PeerDisconnectOverlay } from '../ui/PeerDisconnectOverlay';
-import { theme } from '../theme';
+import { Button, Dossier } from '../ui/ds';
 
 const WORKER_BASE_URL = (import.meta.env.VITE_WORKER_BASE_URL ?? 'ws://localhost:8787').replace(
   /\/$/,
@@ -23,12 +23,14 @@ export function NetworkedGameScreen({ matchId, onExit }: NetworkedGameScreenProp
   if (!auth.user || !profile) {
     return (
       <div style={waitingStyle}>
-        <div style={panelStyle}>
-          <div style={{ color: '#aaa' }}>preparing match…</div>
-          <button type="button" onClick={onExit} style={btnStyle}>
-            back to menu
-          </button>
-        </div>
+        <Dossier title="Preparing Match" id="MATCH PENDING" style={panelStyle}>
+          <div style={statusLineStyle}>fetching credentials…</div>
+          <div style={actionRow}>
+            <Button kind="ghost" onClick={onExit}>
+              back to menu
+            </Button>
+          </div>
+        </Dossier>
       </div>
     );
   }
@@ -66,24 +68,25 @@ function NetworkedGameInner({
   if (!game.view || !game.state) {
     const message =
       game.connectionStatus === 'connecting'
-        ? 'connecting…'
+        ? 'establishing channel…'
         : game.connectionStatus === 'open'
-          ? `waiting for opponent · share the code below`
+          ? 'awaiting opponent — share code below'
           : game.connectionStatus === 'closed'
             ? 'connection closed'
             : 'connection error';
     return (
       <div style={waitingStyle}>
-        <div style={panelStyle}>
+        <Dossier title="Match Lobby" id={`SESSION ${matchId}`} style={panelStyle}>
+          <div style={codeLabelStyle}>match code</div>
           <div style={codeStyle}>{matchId}</div>
-          <div style={{ marginTop: 12, color: '#aaa' }}>{message}</div>
-          {game.lastError && (
-            <div style={{ marginTop: 12, color: '#e5484d', fontSize: 13 }}>{game.lastError}</div>
-          )}
-          <button type="button" onClick={onExit} style={btnStyle}>
-            back to menu
-          </button>
-        </div>
+          <div style={statusLineStyle}>{message}</div>
+          {game.lastError && <div style={errorStyle}>{game.lastError}</div>}
+          <div style={actionRow}>
+            <Button kind="ghost" onClick={onExit}>
+              back to menu
+            </Button>
+          </div>
+        </Dossier>
       </div>
     );
   }
@@ -110,37 +113,58 @@ function NetworkedGameInner({
 const waitingStyle: CSSProperties = {
   position: 'absolute',
   inset: 0,
-  background: '#0e0e14',
-  color: '#ddd',
+  background: 'var(--bg)',
+  color: 'var(--fg1)',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  fontFamily: 'system-ui, sans-serif',
+  fontFamily: 'var(--font-typewriter)',
+  padding: 24,
 };
 
 const panelStyle: CSSProperties = {
-  background: '#16161e',
-  border: '1px solid #303040',
-  borderRadius: 8,
-  padding: '2rem 2.5rem',
+  minWidth: 360,
   textAlign: 'center',
-  minWidth: 320,
+};
+
+const codeLabelStyle: CSSProperties = {
+  fontFamily: 'var(--font-mono)',
+  fontSize: 10,
+  letterSpacing: 'var(--ls-mono)',
+  textTransform: 'uppercase',
+  color: 'var(--ink-70)',
+  marginBottom: 4,
 };
 
 const codeStyle: CSSProperties = {
-  fontFamily: 'ui-monospace, "SF Mono", Menlo, monospace',
-  fontSize: 36,
-  letterSpacing: 6,
-  color: '#' + theme.color.accentYou.toString(16).padStart(6, '0'),
+  fontFamily: 'var(--font-pixel)',
+  fontSize: 40,
+  letterSpacing: '0.2em',
+  color: 'var(--stamp-red)',
+  lineHeight: 1,
+  marginBottom: 16,
 };
 
-const btnStyle: CSSProperties = {
-  marginTop: 20,
-  padding: '0.5rem 1.2rem',
-  background: '#2a2a40',
-  color: '#ddd',
-  border: '1px solid #404060',
-  borderRadius: 4,
-  cursor: 'pointer',
+const statusLineStyle: CSSProperties = {
+  fontFamily: 'var(--font-typewriter)',
+  fontSize: 14,
+  color: 'var(--ink-70)',
+};
+
+const errorStyle: CSSProperties = {
+  marginTop: 12,
+  fontFamily: 'var(--font-typewriter)',
+  color: 'var(--stamp-red-ink)',
   fontSize: 13,
+  padding: '8px 12px',
+  background: 'var(--paper-100)',
+  border: '1px solid var(--stamp-red)',
+  borderLeft: '3px solid var(--stamp-red)',
+  textAlign: 'left',
+};
+
+const actionRow: CSSProperties = {
+  marginTop: 18,
+  display: 'flex',
+  justifyContent: 'center',
 };

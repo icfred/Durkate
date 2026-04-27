@@ -72,7 +72,8 @@ function Routed() {
 function LoadingScreen() {
   return (
     <div style={loadingStyle}>
-      <div style={{ color: '#888', fontSize: 14 }}>loading…</div>
+      <div style={loadingBrandStyle}>DURAK</div>
+      <div style={loadingHintStyle}>processing credentials…</div>
     </div>
   );
 }
@@ -80,11 +81,30 @@ function LoadingScreen() {
 const loadingStyle: CSSProperties = {
   position: 'absolute',
   inset: 0,
-  background: '#0e0e14',
+  background: 'var(--bureau-100)',
   display: 'flex',
+  flexDirection: 'column',
   alignItems: 'center',
   justifyContent: 'center',
-  fontFamily: 'system-ui, sans-serif',
+  fontFamily: 'var(--font-typewriter)',
+  gap: 12,
+};
+
+const loadingBrandStyle: CSSProperties = {
+  fontFamily: 'var(--font-display)',
+  fontWeight: 700,
+  fontSize: 36,
+  letterSpacing: 'var(--ls-stamp)',
+  textTransform: 'uppercase',
+  color: 'var(--stamp-red)',
+};
+
+const loadingHintStyle: CSSProperties = {
+  fontFamily: 'var(--font-mono)',
+  fontSize: 11,
+  letterSpacing: 'var(--ls-mono)',
+  textTransform: 'uppercase',
+  color: 'var(--fg3)',
 };
 
 export function App() {

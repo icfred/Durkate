@@ -5,6 +5,7 @@ import { useUserProfile } from '../auth/useUserProfile';
 import { useDifficulty } from '../game/useDifficulty';
 import { getFirebaseAuth } from '../auth/firebase';
 import { RankBadge } from '../ui/RankBadge';
+import { Button, Input, Panel } from '../ui/ds';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const REFRESH_INTERVAL_MS = 3000;
@@ -75,11 +76,11 @@ export function MenuScreen({ onPractice, onHost, onJoin }: MenuScreenProps) {
 
   return (
     <div style={pageStyle}>
-      <div style={panelStyle}>
-        <h1 style={titleStyle}>durak</h1>
-        <p style={taglineStyle}>fast, snappy, online.</p>
-
-        <div style={authRowStyle}>
+      <header style={topBarStyle}>
+        <span style={brandStyle}>DURAK</span>
+        <span style={topBarSpacer} />
+        {profile && <RankBadge coins={profile.coins} xp={profile.xp} size="small" />}
+        <span style={handleStyle}>
           {editingName ? (
             <input
               type="text"
@@ -114,92 +115,97 @@ export function MenuScreen({ onPractice, onHost, onJoin }: MenuScreenProps) {
               title="click to edit display name"
             >
               {profile?.displayName ?? '…'}
-              {profile?.isGuest && <span style={guestTagStyle}> (guest)</span>}
+              {profile?.isGuest && <span style={guestTagStyle}> · guest</span>}
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              void signOut(getFirebaseAuth());
-            }}
-            style={signLinkStyle}
-          >
-            sign out
-          </button>
-        </div>
-
-        {profile && (
-          <div style={badgeRowStyle}>
-            <RankBadge coins={profile.coins} xp={profile.xp} />
-          </div>
-        )}
-
-        <div style={difficultyRowStyle}>
-          {ALL_DIFFICULTIES.map((d) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => {
-                setDifficulty(d);
-              }}
-              style={{
-                ...difficultyBtnStyle,
-                background: difficulty === d ? '#404060' : '#1d1d28',
-                color: difficulty === d ? '#fff' : '#888',
-                borderColor: difficulty === d ? '#5a5a80' : '#303040',
-              }}
-            >
-              {d}
-            </button>
-          ))}
-        </div>
-        <button type="button" onClick={onPractice} style={primaryBtn}>
-          practice (vs {difficulty} bot)
-        </button>
-
+        </span>
         <button
           type="button"
           onClick={() => {
-            onHost(generateCode());
+            void signOut(getFirebaseAuth());
           }}
-          style={primaryBtn}
+          style={signLinkStyle}
         >
-          host a match
+          sign out
         </button>
+      </header>
 
-        <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-          <input
-            type="text"
-            value={joinCode}
-            onChange={(e) => {
-              setJoinCode(e.target.value.toUpperCase());
-            }}
-            placeholder="match code"
-            maxLength={6}
-            style={inputStyle}
-          />
-          <button
-            type="button"
-            onClick={() => {
-              if (canJoin) onJoin(trimmedCode);
-            }}
-            disabled={!canJoin}
-            style={{ ...primaryBtn, marginTop: 0, opacity: canJoin ? 1 : 0.5 }}
-          >
-            join
-          </button>
-        </div>
+      <main style={mainStyle}>
+        <Panel title="Practice" style={sectionStyle}>
+          <div style={difficultyRowStyle}>
+            {ALL_DIFFICULTIES.map((d) => {
+              const active = difficulty === d;
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => {
+                    setDifficulty(d);
+                  }}
+                  style={{
+                    ...difficultyBtnStyle,
+                    background: active ? 'var(--bureau-60)' : 'var(--bureau-90)',
+                    color: active ? 'var(--fg1)' : 'var(--fg3)',
+                    borderColor: active ? 'var(--bureau-50)' : 'var(--bureau-70)',
+                  }}
+                >
+                  {d}
+                </button>
+              );
+            })}
+          </div>
+          <div style={primaryActionStyle}>
+            <Button kind="primary" onClick={onPractice} fullWidth>
+              practice · {difficulty} bot
+            </Button>
+          </div>
+        </Panel>
 
-        <div style={lobbiesPanelStyle}>
+        <Panel title="Networked Match" style={sectionStyle}>
+          <div style={primaryActionStyle}>
+            <Button
+              kind="warning"
+              onClick={() => {
+                onHost(generateCode());
+              }}
+              fullWidth
+            >
+              host a match
+            </Button>
+          </div>
+
+          <div style={joinRowStyle}>
+            <div style={{ flex: 1 }}>
+              <Input
+                variant="bureau"
+                size="code"
+                value={joinCode}
+                onChange={(e) => {
+                  setJoinCode(e.target.value.toUpperCase());
+                }}
+                placeholder="MATCH CODE"
+                maxLength={6}
+              />
+            </div>
+            <Button
+              kind="secondary"
+              onClick={() => {
+                if (canJoin) onJoin(trimmedCode);
+              }}
+              disabled={!canJoin}
+            >
+              join
+            </Button>
+          </div>
+        </Panel>
+
+        <Panel title="Open Lobbies" style={sectionStyle}>
           <div style={lobbiesHeaderStyle}>
-            <span>open lobbies</span>
-            <span style={{ color: '#666', fontSize: 11 }}>
-              {lobbyError ? 'offline' : `${lobbies.length.toString()} open`}
-            </span>
+            <span>{lobbyError ? 'server unreachable' : `${lobbies.length.toString()} open`}</span>
           </div>
           {lobbies.length === 0 ? (
             <div style={emptyStyle}>
-              {lobbyError ? 'server unreachable' : 'no open lobbies — host one'}
+              {lobbyError ? '— no connection —' : '— host one to get started —'}
             </div>
           ) : (
             <ul style={lobbyListStyle}>
@@ -213,16 +219,14 @@ export function MenuScreen({ onPractice, onHost, onJoin }: MenuScreenProps) {
                     style={lobbyRowStyle}
                   >
                     <span style={lobbyCodeStyle}>{l.matchId}</span>
-                    <span style={{ color: '#888', fontSize: 12 }}>
-                      {ageLabel(Date.now() - l.openedAt)}
-                    </span>
+                    <span style={lobbyAgeStyle}>{ageLabel(Date.now() - l.openedAt)}</span>
                   </button>
                 </li>
               ))}
             </ul>
           )}
-        </div>
-      </div>
+        </Panel>
+      </main>
     </div>
   );
 }
@@ -237,104 +241,109 @@ const ageLabel = (ms: number): string => {
 const pageStyle: CSSProperties = {
   position: 'absolute',
   inset: 0,
-  background: '#0e0e14',
-  color: '#ddd',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  fontFamily: 'system-ui, sans-serif',
-};
-
-const panelStyle: CSSProperties = {
-  background: '#16161e',
-  border: '1px solid #303040',
-  borderRadius: 8,
-  padding: '2.5rem 3rem',
-  minWidth: 380,
+  background: 'var(--bg)',
+  color: 'var(--fg1)',
   display: 'flex',
   flexDirection: 'column',
-  gap: 8,
+  fontFamily: 'var(--font-typewriter)',
+  overflow: 'auto',
 };
 
-const titleStyle: CSSProperties = {
-  margin: 0,
-  fontSize: 32,
-  fontWeight: 700,
-  letterSpacing: 2,
-};
-
-const taglineStyle: CSSProperties = {
-  margin: '0 0 1.5rem',
-  color: '#888',
-  fontSize: 14,
-};
-
-const primaryBtn: CSSProperties = {
-  marginTop: 8,
-  padding: '0.6rem 1rem',
-  background: '#2a2a40',
-  color: '#ddd',
-  border: '1px solid #404060',
-  borderRadius: 4,
-  cursor: 'pointer',
-  fontSize: 14,
-  textAlign: 'center',
-};
-
-const inputStyle: CSSProperties = {
-  flex: 1,
-  marginTop: 8,
-  padding: '0.6rem 1rem',
-  background: '#1d1d28',
-  color: '#ddd',
-  border: '1px solid #404060',
-  borderRadius: 4,
-  fontSize: 14,
-  fontFamily: 'ui-monospace, monospace',
-  letterSpacing: 4,
+const topBarStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 14,
+  padding: '10px 18px',
+  background: 'var(--bureau-100)',
+  borderBottom: '1px solid var(--bureau-60)',
+  fontFamily: 'var(--font-mono)',
+  fontSize: 11,
+  letterSpacing: 'var(--ls-mono)',
+  color: 'var(--fg2)',
   textTransform: 'uppercase',
+};
+
+const brandStyle: CSSProperties = {
+  fontFamily: 'var(--font-display)',
+  fontWeight: 700,
+  fontSize: 18,
+  letterSpacing: 'var(--ls-stamp)',
+  color: 'var(--stamp-red)',
+};
+
+const topBarSpacer: CSSProperties = { flex: 1 };
+
+const handleStyle: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  fontFamily: 'var(--font-mono)',
+  fontSize: 12,
+  color: 'var(--fg1)',
+  letterSpacing: '0.06em',
+  textTransform: 'none',
+};
+
+const mainStyle: CSSProperties = {
+  flex: 1,
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'flex-start',
+  padding: '32px 24px 48px',
+  gap: 16,
+};
+
+const sectionStyle: CSSProperties = {
+  width: '100%',
+  maxWidth: 480,
+};
+
+const primaryActionStyle: CSSProperties = {
+  display: 'flex',
+  marginTop: 4,
+};
+
+const joinRowStyle: CSSProperties = {
+  display: 'flex',
+  gap: 8,
+  alignItems: 'stretch',
+  marginTop: 12,
 };
 
 const difficultyRowStyle: CSSProperties = {
   display: 'flex',
   gap: 4,
-  marginTop: 16,
+  marginBottom: 12,
 };
 
 const difficultyBtnStyle: CSSProperties = {
   flex: 1,
-  padding: '0.4rem 0.6rem',
-  border: '1px solid #303040',
-  borderRadius: 4,
+  padding: '8px 10px',
+  border: '1px solid',
+  borderRadius: 'var(--r-2)',
   cursor: 'pointer',
-  fontSize: 12,
+  fontFamily: 'var(--font-mono)',
+  fontSize: 11,
   textTransform: 'uppercase',
-  letterSpacing: 1,
-};
-
-const lobbiesPanelStyle: CSSProperties = {
-  marginTop: 24,
-  paddingTop: 16,
-  borderTop: '1px solid #303040',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 6,
+  letterSpacing: 'var(--ls-mono)',
+  transition: 'background var(--d-fast), color var(--d-fast)',
 };
 
 const lobbiesHeaderStyle: CSSProperties = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'baseline',
-  fontSize: 13,
-  color: '#aaa',
+  fontFamily: 'var(--font-mono)',
+  fontSize: 10,
+  color: 'var(--fg3)',
+  letterSpacing: 'var(--ls-mono)',
   textTransform: 'uppercase',
-  letterSpacing: 1,
+  marginBottom: 8,
 };
 
 const emptyStyle: CSSProperties = {
-  color: '#666',
+  color: 'var(--fg3)',
+  fontFamily: 'var(--font-typewriter)',
   fontSize: 13,
   padding: '8px 0',
+  textAlign: 'center',
 };
 
 const lobbyListStyle: CSSProperties = {
@@ -351,69 +360,67 @@ const lobbyRowStyle: CSSProperties = {
   display: 'flex',
   justifyContent: 'space-between',
   alignItems: 'center',
-  background: '#1d1d28',
-  color: '#ddd',
-  border: '1px solid #303040',
-  borderRadius: 4,
-  padding: '0.5rem 0.8rem',
+  background: 'var(--bureau-90)',
+  color: 'var(--fg1)',
+  border: '1px solid var(--bureau-60)',
+  borderRadius: 'var(--r-2)',
+  padding: '10px 14px',
   cursor: 'pointer',
-  fontSize: 13,
   textAlign: 'left',
+  fontFamily: 'var(--font-typewriter)',
+  transition: 'background var(--d-fast), border-color var(--d-fast)',
 };
 
 const lobbyCodeStyle: CSSProperties = {
-  fontFamily: 'ui-monospace, monospace',
-  letterSpacing: 4,
+  fontFamily: 'var(--font-mono)',
+  fontSize: 16,
+  letterSpacing: '0.4em',
+  color: 'var(--ochre-light)',
+  textTransform: 'uppercase',
 };
 
-const authRowStyle: CSSProperties = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  marginBottom: 12,
-  paddingBottom: 12,
-  borderBottom: '1px solid #303040',
-};
-
-const badgeRowStyle: CSSProperties = {
-  display: 'flex',
-  justifyContent: 'center',
-  marginBottom: 14,
+const lobbyAgeStyle: CSSProperties = {
+  fontFamily: 'var(--font-mono)',
+  fontSize: 10,
+  color: 'var(--fg3)',
+  letterSpacing: 'var(--ls-mono)',
+  textTransform: 'uppercase',
 };
 
 const signLinkStyle: CSSProperties = {
   background: 'transparent',
-  color: '#888',
+  color: 'var(--fg3)',
   border: 'none',
   cursor: 'pointer',
-  fontSize: 13,
+  fontFamily: 'var(--font-mono)',
+  fontSize: 10,
+  letterSpacing: 'var(--ls-mono)',
+  textTransform: 'uppercase',
   textDecoration: 'underline',
   padding: 0,
 };
 
 const nameButtonStyle: CSSProperties = {
   background: 'transparent',
-  color: '#ddd',
+  color: 'var(--fg1)',
   border: '1px dashed transparent',
   cursor: 'pointer',
-  fontSize: 13,
+  fontFamily: 'var(--font-mono)',
+  fontSize: 12,
   padding: '2px 6px',
-  borderRadius: 3,
 };
 
 const guestTagStyle: CSSProperties = {
-  marginLeft: 6,
-  fontSize: 11,
-  color: '#666',
+  color: 'var(--fg3)',
   fontStyle: 'italic',
 };
 
 const nameInputStyle: CSSProperties = {
-  background: '#1d1d28',
-  color: '#ddd',
-  border: '1px solid #404060',
-  borderRadius: 3,
-  fontSize: 13,
+  background: 'var(--bureau-90)',
+  color: 'var(--fg1)',
+  border: '1px solid var(--bureau-50)',
+  fontFamily: 'var(--font-mono)',
+  fontSize: 12,
   padding: '2px 6px',
   width: 160,
 };

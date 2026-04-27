@@ -9,6 +9,7 @@ import { getFirebaseAuth } from '../auth/firebase';
 import { generateRandomUsername, syntheticEmail, validateUsername } from '../auth/usernames';
 import { lookupUsername } from '../auth/usernameLookup';
 import { createUserProfile } from '../auth/profileSetup';
+import { Button, Dossier, Input } from '../ui/ds';
 
 type Step =
   | { kind: 'enter' }
@@ -86,7 +87,6 @@ export function AuthFlow({ onCancel }: AuthFlowProps) {
     try {
       const auth = getFirebaseAuth();
       await signInWithEmailAndPassword(auth, syntheticEmail(username), password);
-      // Auth listener routes away.
     } catch (e) {
       setError(humanizeAuthError(e));
     } finally {
@@ -152,56 +152,62 @@ export function AuthFlow({ onCancel }: AuthFlowProps) {
 
   return (
     <div style={pageStyle}>
-      <div style={panelStyle}>
-        {step.kind === 'enter' && (
-          <EnterPanel
-            busy={busy}
-            error={error}
-            onSubmit={submitUsername}
-            {...(onCancel && { onBack: onCancel })}
-          />
-        )}
-        {step.kind === 'login' && (
-          <LoginPanel
-            username={step.username}
-            busy={busy}
-            error={error}
-            onSubmit={(pw) => submitLogin(step.username, pw)}
-            onBack={goEnter}
-            onForgot={() => {
-              setStep({ kind: 'forgot' });
-              setError(null);
-            }}
-          />
-        )}
-        {step.kind === 'choice' && (
-          <ChoicePanel
-            username={step.username}
-            busy={busy}
-            error={error}
-            onBack={goEnter}
-            onGuest={() => submitGuest(step.username)}
-            onRegister={() => {
-              setStep({ kind: 'register', username: step.username });
-              setError(null);
-            }}
-          />
-        )}
-        {step.kind === 'register' && (
-          <RegisterPanel
-            username={step.username}
-            busy={busy}
-            error={error}
-            onSubmit={(email, pw) => submitRegister(step.username, email, pw)}
-            onBack={() => {
-              setStep({ kind: 'choice', username: step.username });
-              setError(null);
-            }}
-          />
-        )}
-        {step.kind === 'forgot' && (
-          <ForgotPanel busy={busy} error={error} onSubmit={submitForgot} onBack={goEnter} />
-        )}
+      <div style={brandStyle}>DURAK</div>
+      <div style={shellStyle}>
+        <Dossier id="DOSSIER № 0001" style={dossierStyle}>
+          {step.kind === 'enter' && (
+            <EnterPanel
+              busy={busy}
+              error={error}
+              onSubmit={submitUsername}
+              {...(onCancel && { onBack: onCancel })}
+            />
+          )}
+          {step.kind === 'login' && (
+            <LoginPanel
+              username={step.username}
+              busy={busy}
+              error={error}
+              onSubmit={(pw) => submitLogin(step.username, pw)}
+              onBack={goEnter}
+              onForgot={() => {
+                setStep({ kind: 'forgot' });
+                setError(null);
+              }}
+            />
+          )}
+          {step.kind === 'choice' && (
+            <ChoicePanel
+              username={step.username}
+              busy={busy}
+              error={error}
+              onBack={goEnter}
+              onGuest={() => submitGuest(step.username)}
+              onRegister={() => {
+                setStep({ kind: 'register', username: step.username });
+                setError(null);
+              }}
+            />
+          )}
+          {step.kind === 'register' && (
+            <RegisterPanel
+              username={step.username}
+              busy={busy}
+              error={error}
+              onSubmit={(email, pw) => submitRegister(step.username, email, pw)}
+              onBack={() => {
+                setStep({ kind: 'choice', username: step.username });
+                setError(null);
+              }}
+            />
+          )}
+          {step.kind === 'forgot' && (
+            <ForgotPanel busy={busy} error={error} onSubmit={submitForgot} onBack={goEnter} />
+          )}
+        </Dossier>
+        <div style={footerStyle}>
+          PAPERS, PLEASE — DEPARTMENT OF DURAK ACCESS · v1.0
+        </div>
       </div>
     </div>
   );
@@ -226,12 +232,13 @@ function EnterPanel({
   };
   return (
     <Form
-      title="welcome to durak"
-      subtitle="enter a username to join, or leave it blank to get a random one"
+      title="Welcome to Durak"
+      subtitle="Enter your handle. Leave it blank for a randomly assigned codename."
       busy={busy}
       error={error}
     >
-      <input
+      <FieldLabel>Handle</FieldLabel>
+      <Input
         type="text"
         value={val}
         onChange={(e) => {
@@ -244,17 +251,16 @@ function EnterPanel({
         autoComplete="username"
         maxLength={20}
         autoFocus
-        style={inputStyle}
       />
       <ActionRow>
         {onBack && (
-          <button type="button" onClick={onBack} style={linkBtn}>
+          <Button kind="ghost" onClick={onBack}>
             back
-          </button>
+          </Button>
         )}
-        <button type="button" onClick={submit} disabled={busy} style={primaryBtn}>
-          {busy ? '…' : 'join'}
-        </button>
+        <Button kind="primary" onClick={submit} disabled={busy}>
+          {busy ? '…' : 'submit'}
+        </Button>
       </ActionRow>
     </Form>
   );
@@ -280,16 +286,17 @@ function LoginPanel({
   };
   return (
     <Form
-      title="welcome back"
+      title="Welcome back"
       subtitle={
         <>
-          the username <Strong>{username}</Strong> is registered. enter your password to log in.
+          Handle <Strong>{username}</Strong> is on file. Confirm credentials below.
         </>
       }
       busy={busy}
       error={error}
     >
-      <input
+      <FieldLabel>Password</FieldLabel>
+      <Input
         type="password"
         value={pw}
         onChange={(e) => {
@@ -298,21 +305,20 @@ function LoginPanel({
         onKeyDown={(e) => {
           if (e.key === 'Enter') submit();
         }}
-        placeholder="password"
+        placeholder="••••••••"
         autoComplete="current-password"
         autoFocus
-        style={inputStyle}
       />
       <ActionRow>
-        <button type="button" onClick={onBack} style={linkBtn}>
+        <Button kind="ghost" onClick={onBack}>
           back
-        </button>
-        <button type="button" onClick={onForgot} style={linkBtn}>
+        </Button>
+        <Button kind="ghost" onClick={onForgot}>
           forgot
-        </button>
-        <button type="button" onClick={submit} disabled={busy || !pw} style={primaryBtn}>
+        </Button>
+        <Button kind="primary" onClick={submit} disabled={busy || !pw}>
           {busy ? '…' : 'log in'}
-        </button>
+        </Button>
       </ActionRow>
     </Form>
   );
@@ -333,32 +339,32 @@ function ChoicePanel({
 }) {
   return (
     <Form
-      title="want to join?"
+      title="Stamp your file"
       subtitle={
         <>
-          the nickname <Strong>{username}</Strong> hasn't been registered. claim it as yours?
+          Handle <Strong>{username}</Strong> is unclaimed. Process as guest, or register and lock it
+          in.
         </>
       }
       busy={busy}
       error={error}
     >
       <ActionRow>
-        <button type="button" onClick={onBack} style={linkBtn}>
+        <Button kind="ghost" onClick={onBack}>
           back
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          kind="secondary"
           onClick={() => {
             void onGuest();
           }}
           disabled={busy}
-          style={secondaryBtn}
         >
           continue as guest
-        </button>
-        <button type="button" onClick={onRegister} disabled={busy} style={primaryBtn}>
+        </Button>
+        <Button kind="primary" onClick={onRegister} disabled={busy}>
           register
-        </button>
+        </Button>
       </ActionRow>
     </Form>
   );
@@ -399,37 +405,37 @@ function RegisterPanel({
 
   return (
     <Form
-      title="let's set you up"
+      title="Register"
       subtitle={
         <>
-          claiming <Strong>{username}</Strong>. email is optional but lets you reset a forgotten
-          password later.
+          Claiming <Strong>{username}</Strong>. Email is optional — required only for password
+          recovery.
         </>
       }
       busy={busy}
       error={localError ?? error}
     >
-      <input
+      <FieldLabel>Email (optional)</FieldLabel>
+      <Input
         type="email"
         value={email}
         onChange={(e) => {
           setEmail(e.target.value);
         }}
-        placeholder="email (optional)"
+        placeholder="you@example.com"
         autoComplete="email"
-        style={inputStyle}
       />
-      <input
+      <FieldLabel style={{ marginTop: 8 }}>Password</FieldLabel>
+      <Input
         type="password"
         value={pw}
         onChange={(e) => {
           setPw(e.target.value);
         }}
-        placeholder="password"
+        placeholder="at least 6 characters"
         autoComplete="new-password"
-        style={inputStyle}
       />
-      <input
+      <Input
         type="password"
         value={confirm}
         onChange={(e) => {
@@ -440,15 +446,14 @@ function RegisterPanel({
         }}
         placeholder="confirm password"
         autoComplete="new-password"
-        style={inputStyle}
       />
       <ActionRow>
-        <button type="button" onClick={onBack} style={linkBtn}>
+        <Button kind="ghost" onClick={onBack}>
           back
-        </button>
-        <button type="button" onClick={submit} disabled={busy} style={primaryBtn}>
+        </Button>
+        <Button kind="primary" onClick={submit} disabled={busy}>
           {busy ? '…' : 'register'}
-        </button>
+        </Button>
       </ActionRow>
     </Form>
   );
@@ -470,12 +475,13 @@ function ForgotPanel({
   };
   return (
     <Form
-      title="reset password"
-      subtitle="enter the email you registered with. we'll send a reset link."
+      title="Reset password"
+      subtitle="Enter the email on file. A reset link will be dispatched."
       busy={busy}
       error={error}
     >
-      <input
+      <FieldLabel>Email</FieldLabel>
+      <Input
         type="email"
         value={email}
         onChange={(e) => {
@@ -484,18 +490,17 @@ function ForgotPanel({
         onKeyDown={(e) => {
           if (e.key === 'Enter') submit();
         }}
-        placeholder="email"
+        placeholder="you@example.com"
         autoComplete="email"
         autoFocus
-        style={inputStyle}
       />
       <ActionRow>
-        <button type="button" onClick={onBack} style={linkBtn}>
+        <Button kind="ghost" onClick={onBack}>
           back
-        </button>
-        <button type="button" onClick={submit} disabled={busy} style={primaryBtn}>
-          {busy ? '…' : 'send reset link'}
-        </button>
+        </Button>
+        <Button kind="primary" onClick={submit} disabled={busy}>
+          {busy ? '…' : 'send link'}
+        </Button>
       </ActionRow>
     </Form>
   );
@@ -529,58 +534,93 @@ function ActionRow({ children }: { children: ReactNode }) {
   return <div style={actionRowStyle}>{children}</div>;
 }
 
+function FieldLabel({ children, style }: { children: ReactNode; style?: CSSProperties }) {
+  return <div style={{ ...fieldLabelStyle, ...style }}>{children}</div>;
+}
+
 function Strong({ children }: { children: ReactNode }) {
-  return <strong style={{ color: '#ddd', fontWeight: 600 }}>{children}</strong>;
+  return <strong style={strongStyle}>{children}</strong>;
 }
 
 const pageStyle: CSSProperties = {
   position: 'absolute',
   inset: 0,
-  background: '#0e0e14',
-  color: '#ddd',
+  background: 'var(--bureau-100)',
+  color: 'var(--fg1)',
   display: 'flex',
+  flexDirection: 'column',
   alignItems: 'center',
   justifyContent: 'center',
-  fontFamily: 'system-ui, sans-serif',
+  fontFamily: 'var(--font-typewriter)',
+  padding: 24,
+  overflow: 'auto',
 };
 
-const panelStyle: CSSProperties = {
-  background: '#16161e',
-  border: '1px solid #303040',
-  borderRadius: 8,
-  padding: '2.5rem 3rem',
-  minWidth: 380,
-  maxWidth: 460,
+const brandStyle: CSSProperties = {
+  fontFamily: 'var(--font-display)',
+  fontWeight: 700,
+  fontSize: 36,
+  letterSpacing: 'var(--ls-stamp)',
+  textTransform: 'uppercase',
+  color: 'var(--stamp-red)',
+  marginBottom: 18,
+  textShadow: '2px 2px 0 var(--bureau-100)',
+};
+
+const shellStyle: CSSProperties = {
+  width: '100%',
+  maxWidth: 480,
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'stretch',
+  gap: 12,
+};
+
+const dossierStyle: CSSProperties = {
+  width: '100%',
+};
+
+const footerStyle: CSSProperties = {
+  fontFamily: 'var(--font-mono)',
+  fontSize: 10,
+  letterSpacing: 'var(--ls-mono)',
+  textTransform: 'uppercase',
+  color: 'var(--fg3)',
+  textAlign: 'center',
 };
 
 const titleStyle: CSSProperties = {
   margin: 0,
-  fontSize: 24,
+  fontFamily: 'var(--font-display)',
+  fontSize: 28,
   fontWeight: 700,
-  letterSpacing: 1,
+  letterSpacing: 'var(--ls-display)',
   textTransform: 'uppercase',
+  color: 'var(--ink-100)',
+  lineHeight: 'var(--lh-tight)',
 };
 
 const subtitleStyle: CSSProperties = {
-  margin: '0.5rem 0 1.5rem',
-  color: '#888',
+  margin: '8px 0 18px',
+  color: 'var(--ink-70)',
   fontSize: 14,
-  lineHeight: 1.4,
+  lineHeight: 'var(--lh-body)',
 };
 
 const inputColStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
-  gap: 8,
+  gap: 6,
 };
 
-const inputStyle: CSSProperties = {
-  padding: '0.6rem 1rem',
-  background: '#1d1d28',
-  color: '#ddd',
-  border: '1px solid #404060',
-  borderRadius: 4,
-  fontSize: 14,
+const fieldLabelStyle: CSSProperties = {
+  fontFamily: 'var(--font-mono)',
+  fontSize: 10,
+  textTransform: 'uppercase',
+  letterSpacing: 'var(--ls-mono)',
+  color: 'var(--ink-70)',
+  marginTop: 4,
+  marginBottom: 2,
 };
 
 const actionRowStyle: CSSProperties = {
@@ -588,46 +628,26 @@ const actionRowStyle: CSSProperties = {
   justifyContent: 'flex-end',
   alignItems: 'center',
   gap: 8,
-  marginTop: 16,
-};
-
-const primaryBtn: CSSProperties = {
-  padding: '0.5rem 1.2rem',
-  background: '#2a2a40',
-  color: '#ddd',
-  border: '1px solid #404060',
-  borderRadius: 4,
-  cursor: 'pointer',
-  fontSize: 14,
-  textTransform: 'uppercase',
-  letterSpacing: 1,
-};
-
-const secondaryBtn: CSSProperties = {
-  padding: '0.5rem 1rem',
-  background: '#1d1d28',
-  color: '#ccc',
-  border: '1px solid #404060',
-  borderRadius: 4,
-  cursor: 'pointer',
-  fontSize: 13,
-};
-
-const linkBtn: CSSProperties = {
-  background: 'transparent',
-  color: '#888',
-  border: 'none',
-  cursor: 'pointer',
-  fontSize: 13,
-  textDecoration: 'underline',
-  padding: '0.3rem 0.5rem',
+  marginTop: 18,
+  flexWrap: 'wrap',
 };
 
 const errorStyle: CSSProperties = {
-  marginTop: 12,
-  color: '#e5484d',
+  marginTop: 14,
+  fontFamily: 'var(--font-typewriter)',
+  color: 'var(--stamp-red-ink)',
   fontSize: 13,
-  padding: '0.4rem 0.7rem',
-  background: 'rgba(229, 72, 77, 0.1)',
-  borderRadius: 4,
+  padding: '8px 12px',
+  background: 'var(--paper-100)',
+  border: '1px solid var(--stamp-red)',
+  borderLeft: '3px solid var(--stamp-red)',
+};
+
+const strongStyle: CSSProperties = {
+  fontFamily: 'var(--font-display)',
+  fontWeight: 700,
+  letterSpacing: 'var(--ls-display)',
+  textTransform: 'uppercase',
+  color: 'var(--stamp-red)',
+  fontSize: '0.95em',
 };
