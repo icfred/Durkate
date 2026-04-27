@@ -2,6 +2,20 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // Username registry: lowercased name → uid mapping.
+    // - Public read so the entry-screen can check 'username taken?'.
+    // - Create only by the claiming user, atomic on existence (Firestore evaluates
+    //   exists() at write time, so two racing creates cannot both succeed).
+    // - No updates / deletes (would orphan the username; cleanup is admin-side later).
+    match /usernames/{name} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && !exists(/databases/$(database)/documents/usernames/$(name));
+      allow update, delete: if false;
+    }
+
     // User profile: read/write own only.
     match /users/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;

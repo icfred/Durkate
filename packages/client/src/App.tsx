@@ -3,7 +3,7 @@ import { useExtend } from '@pixi/react';
 import { Container, Graphics, Text } from 'pixi.js';
 import { AuthProvider } from './auth/AuthProvider';
 import { useAuth } from './auth/useAuth';
-import { AuthScreen } from './screens/AuthScreen';
+import { AuthFlow } from './screens/AuthFlow';
 import { MenuScreen } from './screens/MenuScreen';
 import { PracticeScreen } from './screens/PracticeScreen';
 import { NetworkedGameScreen } from './screens/NetworkedGameScreen';
@@ -62,7 +62,7 @@ function Routed() {
         />
       );
     case 'auth':
-      return <AuthScreen onCancel={goMenu} />;
+      return <AuthFlow onCancel={goMenu} />;
     case 'practice':
       return <PracticeScreen onExit={goMenu} />;
     case 'networked':

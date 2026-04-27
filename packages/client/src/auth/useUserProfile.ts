@@ -1,21 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  doc,
-  getDoc,
-  onSnapshot,
-  serverTimestamp,
-  updateDoc,
-  writeBatch,
-  type DocumentData,
-} from 'firebase/firestore';
-import type { User } from 'firebase/auth';
-import { ACTIVE_MODES, INITIAL_RATING } from '@durak/shared';
+import { doc, onSnapshot, updateDoc, type DocumentData } from 'firebase/firestore';
 import { useAuth } from './useAuth';
 import { getFirebaseDb } from './firebase';
 
 export interface UserProfile {
   readonly uid: string;
   readonly displayName: string;
+  readonly username: string | null;
+  readonly isGuest: boolean;
 }
 
 export interface UseUserProfileResult {
@@ -28,36 +20,12 @@ export interface UseUserProfileResult {
 const parseProfile = (data: DocumentData | undefined): UserProfile | null => {
   if (!data) return null;
   if (typeof data.uid !== 'string' || typeof data.displayName !== 'string') return null;
-  return { uid: data.uid, displayName: data.displayName };
-};
-
-const defaultDisplayName = (user: User): string => {
-  if (user.email) {
-    const local = user.email.split('@')[0];
-    if (local && local.length > 0) return local;
-  }
-  return `player-${user.uid.slice(0, 6)}`;
-};
-
-const ensureProfile = async (user: User): Promise<void> => {
-  const db = getFirebaseDb();
-  const ref = doc(db, 'users', user.uid);
-  const snap = await getDoc(ref);
-  if (snap.exists()) return;
-  const batch = writeBatch(db);
-  batch.set(ref, {
-    uid: user.uid,
-    displayName: defaultDisplayName(user),
-    createdAt: serverTimestamp(),
-  });
-  for (const mode of ACTIVE_MODES) {
-    const ratingRef = doc(db, 'users', user.uid, 'ratings', mode);
-    batch.set(ratingRef, {
-      ...INITIAL_RATING,
-      updatedAt: serverTimestamp(),
-    });
-  }
-  await batch.commit();
+  return {
+    uid: data.uid,
+    displayName: data.displayName,
+    username: typeof data.username === 'string' ? data.username : null,
+    isGuest: data.isGuest === true,
+  };
 };
 
 export const useUserProfile = (): UseUserProfileResult => {
@@ -73,42 +41,20 @@ export const useUserProfile = (): UseUserProfileResult => {
       setLoading(false);
       return;
     }
-    const user = auth.user;
-    let cancelled = false;
-    let unsub: (() => void) | null = null;
-
-    const setup = async (): Promise<void> => {
-      try {
-        await ensureProfile(user);
-        if (cancelled) return;
-        const db = getFirebaseDb();
-        const ref = doc(db, 'users', user.uid);
-        unsub = onSnapshot(
-          ref,
-          (snap) => {
-            if (cancelled) return;
-            setLoading(false);
-            setProfile(parseProfile(snap.data()));
-          },
-          (err) => {
-            if (cancelled) return;
-            setError(err.message);
-            setLoading(false);
-          },
-        );
-      } catch (err) {
-        if (cancelled) return;
-        setError(err instanceof Error ? err.message : 'profile load failed');
+    const db = getFirebaseDb();
+    const ref = doc(db, 'users', auth.user.uid);
+    const unsub = onSnapshot(
+      ref,
+      (snap) => {
         setLoading(false);
-      }
-    };
-
-    void setup();
-
-    return () => {
-      cancelled = true;
-      unsub?.();
-    };
+        setProfile(parseProfile(snap.data()));
+      },
+      (err) => {
+        setError(err.message);
+        setLoading(false);
+      },
+    );
+    return unsub;
   }, [auth.user, uid]);
 
   const updateDisplayName = useCallback(
