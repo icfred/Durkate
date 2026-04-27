@@ -1,0 +1,327 @@
+/* ============================================================
+   DURAK DESIGN SYSTEM — Colors & Type
+   Soviet-bureaucratic / pixel-rough / arcade-confident
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Special+Elite&family=JetBrains+Mono:wght@400;500;700&family=Oswald:wght@400;500;600;700&display=swap');
+
+:root {
+  /* ---------- CORE PALETTE -----------------------------------
+     Washed, ink-stamped, oil-lamp lighting. Avoid pure white/black.
+     ---------------------------------------------------------- */
+
+  /* Paper / surface (warm bone, like old documents) */
+  --paper-100: #efe6d2;   /* lightest — page highlights */
+  --paper-90:  #e3d8bd;   /* default paper */
+  --paper-80:  #cfc3a3;   /* aged paper / divider on paper */
+  --paper-70:  #a89a78;   /* paper shadow / disabled paper */
+
+  /* Ink / foreground (sooty, never pure black) */
+  --ink-100:   #1a1612;   /* deepest ink */
+  --ink-90:    #241f18;   /* primary text on paper */
+  --ink-80:    #3a3328;   /* secondary text */
+  --ink-70:    #574d3c;   /* tertiary, captions */
+  --ink-60:    #7a6e57;   /* disabled / hint */
+
+  /* Bureau (dark mode — felt-table green-black for the void) */
+  --bureau-100: #0c0d0a;  /* deepest void */
+  --bureau-90:  #131410;  /* default app background */
+  --bureau-80:  #1d1f19;  /* panel */
+  --bureau-70:  #2a2c23;  /* raised panel / hovered row */
+  --bureau-60:  #3a3d31;  /* border on dark */
+  --bureau-50:  #555844;  /* divider on dark */
+
+  /* Felt (game table — desaturated forest) */
+  --felt-100:   #1a2620;
+  --felt-90:    #243730;
+  --felt-80:    #2f4940;
+
+  /* ---------- ACCENTS — propaganda-poster, oxidised --------- */
+
+  /* Stamp red — denied, defeat, hearts/diamonds */
+  --stamp-red:        #b13a30;
+  --stamp-red-dark:   #7a2620;
+  --stamp-red-light:  #d4574a;
+  --stamp-red-ink:    #5a1a14;   /* dried blood */
+
+  /* Approval green — accept, online, success */
+  --approve-green:      #6b8a3a;
+  --approve-green-dark: #4a6224;
+  --approve-green-light:#8fae5c;
+
+  /* Mustard / ochre — warning, currency (kopeks), highlights */
+  --ochre:        #c89a3a;
+  --ochre-dark:   #8e6a1f;
+  --ochre-light:  #e0b85a;
+
+  /* Faded teal — accents, info, ranked tier */
+  --teal:         #4a7a7a;
+  --teal-dark:    #2f5454;
+  --teal-light:   #76a0a0;
+
+  /* Rust — secondary warm accent */
+  --rust:         #a0522d;
+  --rust-dark:    #6e3819;
+
+  /* Suit colors (cards) */
+  --suit-red:     #a83026;   /* ♥ ♦ */
+  --suit-black:   #1a1612;   /* ♠ ♣ */
+
+  /* ---------- SEMANTIC ALIASES ------------------------------ */
+
+  /* Backgrounds */
+  --bg:            var(--bureau-90);
+  --bg-elevated:   var(--bureau-80);
+  --bg-raised:     var(--bureau-70);
+  --bg-paper:      var(--paper-90);
+  --bg-felt:       var(--felt-90);
+
+  /* Foreground */
+  --fg1: var(--paper-90);     /* primary text on dark */
+  --fg2: var(--paper-80);     /* secondary text on dark */
+  --fg3: #8a8170;             /* tertiary */
+  --fg4: #5e5648;             /* hint / disabled */
+  --fg-on-paper-1: var(--ink-90);
+  --fg-on-paper-2: var(--ink-70);
+  --fg-on-paper-3: var(--ink-60);
+
+  /* Accents — semantic */
+  --accent:         var(--stamp-red);
+  --accent-soft:    var(--stamp-red-dark);
+  --warning:        var(--ochre);
+  --success:        var(--approve-green);
+  --info:           var(--teal);
+  --danger:         var(--stamp-red);
+
+  /* Borders */
+  --border-strong:  var(--bureau-60);
+  --border-soft:    var(--bureau-70);
+  --border-paper:   var(--paper-70);
+
+  /* ---------- TYPOGRAPHY ------------------------------------ */
+
+  /* Stacks */
+  --font-display:   'Oswald', 'Arial Narrow', 'Impact', sans-serif;        /* stamps, headlines, posters */
+  --font-pixel:     'Silkscreen', 'Courier New', monospace;                /* arcade HUD, scoreboard, big numbers */
+  --font-typewriter:'Special Elite', 'Courier New', monospace;             /* documents, body, dossier copy */
+  --font-mono:      'JetBrains Mono', 'Menlo', monospace;                  /* small UI, keybinds, timestamps */
+  --font-suit:      'Georgia', 'Times New Roman', serif;                   /* card pips fallback */
+
+  /* Sizes — confident, arcade-leaning. Avoid timid 14/16 body. */
+  --t-display:    96px;   /* hero stamp */
+  --t-h1:         64px;   /* screen titles */
+  --t-h2:         44px;   /* section titles */
+  --t-h3:         28px;   /* subsections */
+  --t-h4:         20px;
+  --t-body-lg:    20px;   /* dossier body */
+  --t-body:       17px;   /* default body */
+  --t-body-sm:    14px;   /* meta */
+  --t-mono:       13px;   /* HUD small */
+  --t-mono-sm:    11px;   /* keybind chips */
+
+  /* Line heights — typewriter-tight */
+  --lh-tight:     1.05;
+  --lh-snug:      1.2;
+  --lh-body:      1.45;
+
+  /* Letter spacing */
+  --ls-stamp:     0.18em;   /* propaganda caps */
+  --ls-display:   0.04em;
+  --ls-body:      0.01em;
+  --ls-mono:      0.02em;
+
+  /* Weights */
+  --w-regular: 400;
+  --w-medium:  500;
+  --w-bold:    700;
+
+  /* ---------- SPACING / RADII / SHADOWS / ELEVATION --------- */
+
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+  --s-9: 96px;
+
+  /* Radii — almost none. Sharp, stamped, machined edges. */
+  --r-0: 0px;
+  --r-1: 1px;     /* hairline soften */
+  --r-2: 2px;     /* default */
+  --r-3: 4px;     /* button */
+  --r-pill: 999px;/* used sparingly — only for status dots */
+
+  /* Borders — heavy, ink-like */
+  --bw-1: 1px;
+  --bw-2: 2px;
+  --bw-3: 3px;
+  --bw-stamp: 4px;   /* stamp outlines */
+
+  /* Shadows — ink halo + paper drop. Never glossy. */
+  --sh-ink:        0 0 0 1px var(--ink-100);
+  --sh-paper:      2px 2px 0 var(--ink-100);                          /* hard offset, no blur */
+  --sh-paper-lg:   6px 6px 0 var(--ink-100), 8px 8px 0 var(--bureau-100);  /* doubled for depth */
+  --sh-paper-xl:   10px 10px 0 var(--ink-100), 14px 14px 0 var(--bureau-100);
+  --sh-panel:      0 2px 0 0 var(--bureau-100), 0 0 0 1px var(--bureau-60) inset;
+  --sh-press:      inset 0 2px 0 var(--bureau-100);
+  --sh-glow-stamp: 0 0 0 2px var(--stamp-red), 0 0 0 4px var(--stamp-red-dark);
+
+  /* Motion */
+  --ease-stamp:  cubic-bezier(.2, .9, .15, 1);     /* slam-down */
+  --ease-snap:   cubic-bezier(.4, 0, .2, 1);
+  --ease-linear: linear;
+  --d-instant: 80ms;
+  --d-fast:    140ms;
+  --d-base:    220ms;
+  --d-slow:    420ms;
+  --d-stamp:   180ms;
+
+  /* Grain / texture overlay opacity */
+  --grain-opacity: 0.55;
+  --scanline-opacity: 0.35;
+}
+
+/* ============================================================
+   BASE / RESET (light only — apply within .durak scope)
+   ============================================================ */
+
+.durak,
+[data-theme="durak"] {
+  background: var(--bg);
+  color: var(--fg1);
+  font-family: var(--font-typewriter);
+  font-size: var(--t-body);
+  line-height: var(--lh-body);
+  letter-spacing: var(--ls-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+/* ============================================================
+   TYPE — semantic recipes
+   ============================================================ */
+
+.t-stamp {
+  font-family: var(--font-display);
+  font-weight: var(--w-bold);
+  font-size: var(--t-display);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--ls-stamp);
+  text-transform: uppercase;
+}
+
+.t-h1 {
+  font-family: var(--font-display);
+  font-weight: var(--w-bold);
+  font-size: var(--t-h1);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--ls-display);
+  text-transform: uppercase;
+}
+
+.t-h2 {
+  font-family: var(--font-display);
+  font-weight: var(--w-medium);
+  font-size: var(--t-h2);
+  line-height: var(--lh-snug);
+  letter-spacing: var(--ls-display);
+  text-transform: uppercase;
+}
+
+.t-h3 {
+  font-family: var(--font-display);
+  font-weight: var(--w-medium);
+  font-size: var(--t-h3);
+  line-height: var(--lh-snug);
+  letter-spacing: var(--ls-display);
+  text-transform: uppercase;
+}
+
+.t-h4 {
+  font-family: var(--font-typewriter);
+  font-weight: var(--w-regular);
+  font-size: var(--t-h4);
+  line-height: var(--lh-snug);
+}
+
+.t-body {
+  font-family: var(--font-typewriter);
+  font-size: var(--t-body);
+  line-height: var(--lh-body);
+}
+
+.t-body-lg {
+  font-family: var(--font-typewriter);
+  font-size: var(--t-body-lg);
+  line-height: var(--lh-body);
+}
+
+.t-body-sm {
+  font-family: var(--font-typewriter);
+  font-size: var(--t-body-sm);
+  line-height: var(--lh-body);
+}
+
+.t-pixel {
+  font-family: var(--font-pixel);
+  font-weight: 700;
+  font-size: 22px;          /* Silkscreen reads larger than VT323 — dial down */
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.t-pixel-lg {
+  font-family: var(--font-pixel);
+  font-weight: 700;
+  font-size: 40px;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.t-mono {
+  font-family: var(--font-mono);
+  font-size: var(--t-mono);
+  line-height: 1.2;
+  letter-spacing: var(--ls-mono);
+  text-transform: uppercase;
+}
+
+.t-mono-sm {
+  font-family: var(--font-mono);
+  font-size: var(--t-mono-sm);
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ============================================================
+   TEXTURES — grain + scanlines (overlay utilities)
+   ============================================================ */
+
+.tex-grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--grain-opacity);
+  /* SVG fractal noise — actual film grain, not a dot pattern */
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  background-size: 160px 160px;
+  mix-blend-mode: overlay;
+}
+
+.tex-scanlines::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--scanline-opacity);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(0,0,0,1) 0 1px,
+    transparent 1px 3px
+  );
+}

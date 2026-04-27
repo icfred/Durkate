@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Durak — UI Kit</title>
+<link rel="stylesheet" href="../../colors_and_type.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #stage-host { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #000; }
+  #stage {
+    width: 1280px; height: 720px;
+    background: var(--bg);
+    position: relative;
+    box-shadow: 0 0 0 1px var(--bureau-60), 0 8px 32px rgba(0,0,0,0.8);
+    transform-origin: center center;
+    overflow: hidden;
+  }
+</style>
+</head>
+<body class="durak">
+  <div id="stage-host">
+    <div id="stage" data-screen-label="01 Durak Game"></div>
+  </div>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+  <script type="text/babel" src="Components.jsx"></script>
+  <script type="text/babel" src="Screens1.jsx"></script>
+  <script type="text/babel" src="Screens2.jsx"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    function App() {
+      const [scene, setScene] = useState('login');     // login | lobby | search | table | end
+      const [handle, setHandle] = useState('PETROV_84');
+      const [won, setWon] = useState(false);
+
+      // Global ESC handler
+      useEffect(() => {
+        const onKey = (e) => {
+          if (e.key === 'Escape') {
+            if (scene === 'search') setScene('lobby');
+            else if (scene === 'table') setScene('lobby');
+            else if (scene === 'end') setScene('lobby');
+          }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      }, [scene]);
+
+      return (
+        <div style={{ position: 'absolute', inset: 0, background: 'var(--bg)' }}>
+          {/* Persistent grain on bureau */}
+          {scene !== 'table' && <div className="tex-grain" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />}
+
+          {scene === 'login' && (
+            <LoginScreen onLogin={(h) => { setHandle(h); setScene('lobby'); }} />
+          )}
+          {scene === 'lobby' && (
+            <>
+              <TopBar handle={handle} />
+              <LobbyScreen handle={handle} onPlay={() => setScene('search')} />
+              <BottomKeyHints hints={[
+                { k: '↵', label: 'READY' }, { k: 'C', label: 'CASUAL' }, { k: 'F1', label: 'HELP' }, { k: 'CTRL+L', label: 'LEAVE' },
+              ]} />
+            </>
+          )}
+          {scene === 'search' && (
+            <>
+              <TopBar handle={handle} status="away" />
+              <LobbyScreen handle={handle} onPlay={() => {}} />
+              <MatchSearchScreen onFound={() => setScene('table')} onCancel={() => setScene('lobby')} />
+            </>
+          )}
+          {scene === 'table' && (
+            <TableScreen onEnd={() => { setWon(Math.random() > 0.5); setScene('end'); }}
+                         onLeave={() => setScene('lobby')} />
+          )}
+          {scene === 'end' && (
+            <>
+              <TableScreen onEnd={() => {}} onLeave={() => {}} />
+              <EndScreen won={won} onContinue={() => setScene('lobby')} />
+            </>
+          )}
+        </div>
+      );
+    }
+
+    // Auto-scale stage to viewport
+    function fit() {
+      const stage = document.getElementById('stage');
+      const host = document.getElementById('stage-host');
+      const sx = host.clientWidth / 1280;
+      const sy = host.clientHeight / 720;
+      const s = Math.min(sx, sy);
+      stage.style.transform = `scale(${s})`;
+    }
+    window.addEventListener('resize', fit);
+    fit();
+
+    ReactDOM.createRoot(document.getElementById('stage')).render(<App />);
+  </script>
+</body>
+</html>

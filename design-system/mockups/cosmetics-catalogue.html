@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Durak — Cosmetics Catalogue (Pixel Sprites)</title>
+<meta name="viewport" content="width=1280">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Special+Elite&family=JetBrains+Mono:wght@400;700&display=swap');
+
+  :root{
+    --paper:#e7dfc9;
+    --paper-dark:#d4c9a8;
+    --paper-edge:#b6a980;
+    --ink:#1a1610;
+    --ink-soft:#3d3424;
+    --red:#a8332a;
+    --gold:#a78a3a;
+    --teal:#3a6b6b;
+    --bg:#1a1812;
+    --line:#473d2a;
+
+    --c-common:#7a6e54;
+    --c-rare:#3a6b8e;
+    --c-epic:#7c4593;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{
+    background:#0e0c08;
+    color:var(--ink);
+    font-family:'Special Elite', 'Courier New', monospace;
+    font-size:13px;
+    line-height:1.4;
+  }
+
+  /* paper page background — entire dossier on a desk */
+  body{
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 30%, #1f1c14 0%, #0a0805 100%);
+    min-height:100vh;
+    padding:48px 24px 80px;
+  }
+
+  .dossier{
+    max-width:1240px;
+    margin:0 auto;
+    background:var(--paper);
+    background-image:
+      radial-gradient(ellipse at 30% 20%, rgba(0,0,0,.04) 0%, transparent 50%),
+      radial-gradient(ellipse at 70% 80%, rgba(0,0,0,.05) 0%, transparent 50%),
+      repeating-linear-gradient(0deg, rgba(0,0,0,.012) 0px, rgba(0,0,0,.012) 1px, transparent 1px, transparent 3px);
+    border:1px solid var(--paper-edge);
+    box-shadow:
+      0 0 0 1px rgba(0,0,0,.08) inset,
+      0 0 30px rgba(0,0,0,.5),
+      0 0 80px rgba(0,0,0,.3);
+    padding:56px 56px 80px;
+    position:relative;
+  }
+
+  /* paper aging — corners */
+  .dossier::before, .dossier::after{
+    content:'';position:absolute;width:120px;height:120px;
+    background:radial-gradient(circle, rgba(140,100,50,.18) 0%, transparent 70%);
+    pointer-events:none;
+  }
+  .dossier::before{top:0;left:0}
+  .dossier::after{bottom:0;right:0}
+
+  /* ───── Header ───── */
+  .header{
+    border-bottom:2px solid var(--ink);
+    padding-bottom:24px;
+    margin-bottom:48px;
+    display:grid;
+    grid-template-columns:1fr auto;
+    align-items:end;
+    gap:32px;
+  }
+  .header h1{
+    font-family:'Bebas Neue', sans-serif;
+    font-weight:400;
+    font-size:64px;
+    letter-spacing:.06em;
+    line-height:.9;
+    color:var(--ink);
+    margin:0;
+  }
+  .header h1 .sub{
+    display:block;
+    font-family:'Special Elite', monospace;
+    font-size:13px;
+    letter-spacing:.4em;
+    margin-top:8px;
+    color:var(--ink-soft);
+  }
+  .header .stamps{
+    display:flex;
+    gap:12px;
+    align-items:center;
+    transform:translateY(-8px);
+  }
+  .stamp{
+    border:2px solid var(--red);
+    color:var(--red);
+    padding:6px 12px;
+    font-family:'Bebas Neue', sans-serif;
+    font-size:18px;
+    letter-spacing:.16em;
+    transform:rotate(-3deg);
+    background:rgba(168,51,42,.04);
+    box-shadow:1px 1px 0 rgba(168,51,42,.2);
+  }
+  .stamp.gold{border-color:var(--gold);color:var(--gold);transform:rotate(2deg)}
+  .stamp.teal{border-color:var(--teal);color:var(--teal);transform:rotate(-1deg)}
+
+  .meta-row{
+    display:grid;
+    grid-template-columns:repeat(4, 1fr);
+    gap:0;
+    padding:16px 0;
+    margin-bottom:48px;
+    border-top:1px solid var(--ink);
+    border-bottom:1px solid var(--ink);
+    font-family:'Special Elite', monospace;
+    font-size:11px;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+  }
+  .meta-row > div{padding:0 16px;border-right:1px solid var(--paper-edge)}
+  .meta-row > div:last-child{border-right:none}
+  .meta-row b{display:block;color:var(--ink-soft);font-weight:400;font-size:9px;margin-bottom:4px;letter-spacing:.2em}
+
+  /* ───── Sections ───── */
+  .sec{margin-bottom:56px;page-break-inside:avoid}
+  .sec-head{
+    display:grid;
+    grid-template-columns:auto 1fr auto;
+    gap:16px;
+    align-items:center;
+    margin-bottom:20px;
+    padding-bottom:8px;
+    border-bottom:1px solid var(--ink);
+  }
+  .sec-num{
+    font-family:'Bebas Neue', sans-serif;
+    font-size:32px;
+    color:var(--red);
+    letter-spacing:.04em;
+    line-height:1;
+  }
+  .sec-title{
+    font-family:'Bebas Neue', sans-serif;
+    font-size:32px;
+    letter-spacing:.04em;
+    color:var(--ink);
+    line-height:1;
+  }
+  .sec-desc{
+    font-family:'Special Elite', monospace;
+    font-size:11px;
+    color:var(--ink-soft);
+    text-align:right;
+    letter-spacing:.04em;
+    max-width:320px;
+    line-height:1.4;
+  }
+
+  /* ───── Grid layouts per section ───── */
+  .grid-5{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
+  .grid-banners{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+  .grid-stamps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .grid-felts{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+
+  /* ───── Item cards ───── */
+  .item{
+    background:transparent;
+    padding:0;
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+  }
+  .frame{
+    background:#1f1b14;
+    border:1px solid var(--ink);
+    padding:8px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+    position:relative;
+    box-shadow:
+      inset 0 0 0 1px rgba(255,200,100,.04),
+      0 2px 0 rgba(0,0,0,.4);
+  }
+  .frame img{
+    display:block;
+    image-rendering:pixelated;
+    image-rendering:crisp-edges;
+  }
+  .frame.sq{aspect-ratio:1/1}
+  .frame.sq img{max-width:100%;max-height:100%;width:auto;height:auto}
+  .frame.card{aspect-ratio:5/7}
+  .frame.card img{width:100%;height:100%;object-fit:contain}
+  .frame.banner{aspect-ratio:4/1;padding:6px}
+  .frame.banner img{width:100%;height:auto}
+  .frame.felt{aspect-ratio:5/3}
+  .frame.felt img{width:100%;height:100%;object-fit:cover}
+  .frame.stamp{aspect-ratio:5/2}
+  .frame.stamp img{width:100%;height:100%;object-fit:cover}
+
+  .meta{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:8px;
+    padding-top:4px;
+  }
+  .meta > div:first-child{flex:1;min-width:0}
+  .name{
+    font-family:'Bebas Neue', sans-serif;
+    font-size:18px;
+    letter-spacing:.04em;
+    color:var(--ink);
+    line-height:1.05;
+    margin-bottom:4px;
+  }
+  .id{
+    font-family:'Special Elite', monospace;
+    font-size:9px;
+    color:var(--ink-soft);
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    line-height:1.2;
+  }
+  .rar{
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    font-family:'Special Elite', monospace;
+    font-size:9px;
+    font-weight:400;
+    letter-spacing:.16em;
+    padding:2px 6px;
+    border:1px solid;
+    text-transform:uppercase;
+    line-height:1;
+    white-space:nowrap;
+  }
+  .rar::before{content:'';width:4px;height:4px;background:currentColor;display:block}
+  .rar.common{color:var(--c-common);border-color:var(--c-common)}
+  .rar.rare{color:var(--c-rare);border-color:var(--c-rare)}
+  .rar.epic{color:var(--c-epic);border-color:var(--c-epic)}
+
+  /* punch-hole binder mark on top */
+  .holes{
+    position:absolute;
+    top:24px;
+    left:50%;
+    transform:translateX(-50%);
+    display:flex;
+    gap:48px;
+    pointer-events:none;
+  }
+  .holes div{
+    width:14px;
+    height:14px;
+    background:#0e0c08;
+    border-radius:50%;
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.8);
+  }
+
+  /* footer */
+  .footer{
+    margin-top:64px;
+    padding-top:24px;
+    border-top:1px solid var(--ink);
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-family:'Special Elite', monospace;
+    font-size:10px;
+    letter-spacing:.16em;
+    color:var(--ink-soft);
+    text-transform:uppercase;
+  }
+
+  /* asset note bullet */
+  .note{
+    background:var(--paper-dark);
+    border-left:3px solid var(--red);
+    padding:12px 16px;
+    margin:24px 0;
+    font-family:'Special Elite', monospace;
+    font-size:11px;
+    color:var(--ink-soft);
+    line-height:1.6;
+    letter-spacing:.02em;
+  }
+  .note b{color:var(--ink);letter-spacing:.16em;text-transform:uppercase;font-size:9px;display:block;margin-bottom:4px}
+
+  /* avatar grid — different proportions */
+  .grid-avatars{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
+  .frame.avatar{aspect-ratio:1/1;padding:0;background:#0a0805}
+  .frame.avatar img{width:100%;height:100%;object-fit:cover}
+</style>
+</head>
+<body>
+<div class="dossier" data-screen-label="Cosmetics Catalogue">
+  <div class="holes"><div></div><div></div><div></div></div>
+
+  <div class="header">
+    <div>
+      <h1>
+        Cosmetics Catalogue
+        <span class="sub">Durak Online · MVP Sprite Set · 2025</span>
+      </h1>
+    </div>
+    <div class="stamps">
+      <div class="stamp">CLASSIFIED</div>
+      <div class="stamp gold">PIXEL ED.</div>
+    </div>
+  </div>
+
+  <div class="meta-row">
+    <div><b>Total Items</b> 35 SPRITES</div>
+    <div><b>Categories</b> 7 SECTIONS</div>
+    <div><b>Rarity Tiers</b> COMMON · RARE · EPIC</div>
+    <div><b>Render</b> 16-COLOR PIXEL ART</div>
+  </div>
+
+  <div class="note">
+    <b>Notes from the Atelier</b>
+    Every sprite is rendered procedurally to a small pixel canvas, then upscaled with nearest-neighbor and overlaid with a sepia + grain pass to match the dossier aesthetic. Palette is intentionally restricted (~16 colors) — washed reds, ochre, faded teal, paper, ink. Animated cosmetics (epic tier) ship as static frames here; motion will be reintroduced in-game.
+  </div>
+
+  <!-- 1. AVATARS -->
+  <section class="sec">
+    <div class="sec-head">
+      <div class="sec-num">01</div>
+      <div class="sec-title">Avatars</div>
+      <div class="sec-desc">Player portrait. 16×16 native, framed by banner.</div>
+    </div>
+    <div class="grid-avatars">
+      <div class="item">
+        <div class="frame avatar"><img src="cosmetics/av_bear.png" alt="Misha the Bear"></div>
+        <div class="meta">
+          <div><div class="name">Misha</div><div class="id">AV_BEAR</div></div>
+          <div class="rar common">Common</div>
+        </div>
+      </div>
+      <div class="item">
+        <div class="frame avatar"><img src="cosmetics/av_kosmonavt.png" alt="Kosmonavt"></div>
+        <div class="meta">
+          <div><div class="name">Kosmonavt</div><div class="id">AV_KOSMO</div></div>
+          <div class="rar common">Common</div>
+        </div>
+      </div>
+      <div class="item">
+        <div class="frame avatar"><img src="cosmetics/av_soldat.png" alt="Soldat"></div>
+        <div class="meta">
+          <div><div class="name">Soldat</div><div class="id">AV_SOLDAT</div></div>
+          <div class="rar common">Common</div>
+        </div>
+      </div>
+      <div class="item">
+        <div class="frame avatar"><img src="cosmetics/av_babushka.png" alt="Babushka"></div>
+        <div class="meta">
+          <div><div class="name">Babushka</div><div class="id">AV_BABA</div></div>
+          <div class="rar rare">Rare</div>
+        </div>
+      </div>
+      <div class="item">
+        <div class="frame avatar"><img src="cosmetics/av_fox.png" alt="Sly Lisa"></div>
+        <div class="meta">
+          <div><div class="name">Sly Lisa</div><div class="id">AV_FOX</div></div>
+          <div class="rar epic">Epic</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. CARD BACKS -->
+  <section class="sec">
+    <div class="sec-head">
+      <div class="sec-num">02</div>
+      <div class="sec-title">Card Backs</div>
+      <div class="sec-desc">Reverse face. Visible on every card in hand and deck.</div>
+    </div>
+    <div class="grid-5">
+      <div class="item">
+        <div class="frame card"><img src="cosmetics/cb_geometric.png" alt=""></div>
+        <div class="meta"><div><div class="name">Geometric</div><div class="id">CB_GEO</div></div><div class="rar common">Common</div></div>
+      </div>
+      <div class="item">
+        <div class="frame card"><img src="cosmetics/cb_crosshatch.png" alt=""></div>
+        <div class="meta"><div><div class="name">Crosshatch</div><div class="id">CB_HATCH</div></div><div class="rar common">Common</div></div>
+      </div>
+      <div class="item">
+        <div class="frame card"><img src="cosmetics/cb_archive.png" alt=""></div>
+        <div class="meta"><div><div class="name">Archive</div><div class="id">CB_ARCH</div></div><div class="rar common">Common</div></div>
+      </div>
+      <div class="item">
+        <div class="frame card"><img src="cosmetics/cb_damask.png" alt=""></div>
+        <div class="meta"><div><div class="name">Damask</div><div class="id">CB_DAMASK</div></div><div class="rar rare">Rare</div></div>
+      </div>
+      <div class="item">
+        <div class="frame card"><img src="cosmetics/cb_tsar.png" alt=""></div>
+        <div class="meta"><div><div class="name">Tsar's Crest</div><div class="id">CB_TSAR</div></div><div class="rar epic">Epic</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. CARD FACES -->
+  <section class="sec">
+    <div class="sec-head">
+      <div class="sec-num">03</div>
+      <div class="sec-title">Card Faces</div>
+      <div class="sec-desc">Face design. Affects rank glyphs, suit pips, court portraits.</div>
+    </div>
+    <div class="grid-5">
+      <div class="item">
+        <div class="frame card"><img src="cosmetics/cf_classic.png" alt=""></div>
+        <div class="meta"><div><div class="name">Classic</div><div class="id">CF_CLASSIC</div></div><div class="rar common">Common</div></div>
+      </div>
+      <div class="item">
+        <div class="frame card"><img src="cosmetics/cf_modern.png" alt=""></div>
+        <div class="meta"><div><div class="name">Modern</div><div class="id">CF_MODERN</div></div><div class="rar common">Common</div></div>
+      </div>
+      <div class="item">
+        <div class="frame card"><img src="cosmetics/cf_pixel.png" alt=""></div>
+        <div class="meta"><div><div class="name">8-Bit</div><div class="id">CF_PIXEL</div></div><div class="rar common">Common</div></div>
+      </div>
+      <div class="item">
+        <div class="frame card"><img src="cosmetics/cf_folk.png" alt=""></div>
+        <div class="meta"><div><div class="name">Russian Folk</div><div class="id">CF_FOLK</div></div><div class="rar rare">Rare</div></div>
+      </div>
+      <div class="item">
+        <div class="frame card"><img src="cosmetics/cf_holo.png" alt=""></div>
+        <div class="meta"><div><div class="name">Holo Imperial</div><div class="id">CF_HOLO</div></div><div class="rar epic">Epic</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. BANNER FRAMES -->
+  <section class="sec">
+    <div class="sec-head">
+      <div class="sec-num">04</div>
+      <div class="sec-title">Banner Frames</div>
+      <div class="sec-desc">The chrome around player avatar + name during table play.</div>
+    </div>
+    <div class="grid-banners">
+      <div class="item">
+        <div class="frame banner"><img src="cosmetics/bn_wood.png" alt=""></div>
+        <div class="meta"><div><div class="name">Carved Oak</div><div class="id">BN_WOOD</div></div><div class="rar common">Common</div></div>
+      </div>
+      <div class="item">
+        <div class="frame banner"><img src="cosmetics/bn_brass.png" alt=""></div>
+        <div class="meta"><div><div class="name">Brass Plate</div><div class="id">BN_BRASS</div></div><div class="rar common">Common</div></div>
+      </div>
+      <div class="item">
+        <div class="frame banner"><img src="cosmetics/bn_paper.png" alt=""></div>
+        <div class="meta"><div><div class="name">Paper Tape</div><div class="id">BN_PAPER</div></div><div class="rar common">Common</div></div>
+      </div>
+      <div class="item">
+        <div class="frame banner"><img src="cosmetics/bn_folk.png" alt=""></div>
+        <div class="meta"><div><div class="name">Folk Embroidery</div><div class="id">BN_FOLK</div></div><div class="rar rare">Rare</div></div>
+      </div>
+      <div class="item" style="grid-column:1/-1">
+        <div class="frame banner"><img src="cosmetics/bn_neon.png" alt=""></div>
+        <div class="meta"><div><div class="name">Neon Cyrillic</div><div class="id">BN_NEON</div></div><div class="rar epic">Epic</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. TABLE FELTS -->
+  <section class="sec">
+    <div class="sec-head">
+      <div class="sec-num">05</div>
+      <div class="sec-title">Table Felts</div>
+      <div class="sec-desc">The play surface. Sets the mood of an entire match.</div>
+    </div>
+    <div class="grid-felts">
+      <div class="item">
+        <div class="frame felt"><img src="cosmetics/tf_casino.png" alt=""></div>
+        <div class="meta"><div><div class="name">Casino Green</div><div class="id">TF_CASINO</div></div><div class="rar common">Common</div></div>
+      </div>
+      <div class="item">
+        <div class="frame felt"><img src="cosmetics/tf_midnight.png" alt=""></div>
+        <div class="meta"><div><div class="name">Midnight Velvet</div><div class="id">TF_MID</div></div><div class="rar common">Common</div></div>
+      </div>
+      <div class="item">
+        <div class="frame felt"><img src="cosmetics/tf_parquet.png" alt=""></div>
+        <div class="meta"><div><div class="name">Autumn Parquet</div><div class="id">TF_PARQ</div></div><div class="rar common">Common</div></div>
+      </div>
+      <div class="item">
+        <div class="frame felt"><img src="cosmetics/tf_frost.png" alt=""></div>
+        <div class="meta"><div><div class="name">Ice Frost</div><div class="id">TF_FROST</div></div><div class="rar rare">Rare</div></div>
+      </div>
+      <div class="item" style="grid-column:1/-1">
+        <div class="frame felt"><img src="cosmetics/tf_kremlin.png" alt=""></div>
+        <div class="meta"><div><div class="name">Kremlin Red</div><div class="id">TF_KREMLIN</div></div><div class="rar epic">Epic</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. ACTION STAMPS -->
+  <section class="sec">
+    <div class="sec-head">
+      <div class="sec-num">06</div>
+      <div class="sec-title">Action Stamps</div>
+      <div class="sec-desc">Emphatic overlay when a play resolves: take, pass, beat, defeat.</div>
+    </div>
+    <div class="grid-stamps">
+      <div class="item">
+        <div class="frame stamp"><img src="cosmetics/as_take.png" alt=""></div>
+        <div class="meta"><div><div class="name">Take</div><div class="id">AS_TAKE</div></div><div class="rar common">Common</div></div>
+      </div>
+      <div class="item">
+        <div class="frame stamp"><img src="cosmetics/as_pass.png" alt=""></div>
+        <div class="meta"><div><div class="name">Pass</div><div class="id">AS_PASS</div></div><div class="rar common">Common</div></div>
+      </div>
+      <div class="item">
+        <div class="frame stamp"><img src="cosmetics/as_bita.png" alt=""></div>
+        <div class="meta"><div><div class="name">Bita</div><div class="id">AS_BITA</div></div><div class="rar common">Common</div></div>
+      </div>
+      <div class="item">
+        <div class="frame stamp"><img src="cosmetics/as_beat.png" alt=""></div>
+        <div class="meta"><div><div class="name">Beat</div><div class="id">AS_BEAT</div></div><div class="rar rare">Rare</div></div>
+      </div>
+      <div class="item" style="grid-column:span 2">
+        <div class="frame stamp"><img src="cosmetics/as_durak.png" alt=""></div>
+        <div class="meta"><div><div class="name">Durak!</div><div class="id">AS_DURAK</div></div><div class="rar epic">Epic</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. EMOTES -->
+  <section class="sec">
+    <div class="sec-head">
+      <div class="sec-num">07</div>
+      <div class="sec-title">Emotes</div>
+      <div class="sec-desc">In-table reaction stickers. Tap a peer's banner to deploy.</div>
+    </div>
+    <div class="grid-5">
+      <div class="item">
+        <div class="frame sq"><img src="cosmetics/em_sly.png" alt=""></div>
+        <div class="meta"><div><div class="name">Sly Wink</div><div class="id">EM_SLY</div></div><div class="rar common">Common</div></div>
+      </div>
+      <div class="item">
+        <div class="frame sq"><img src="cosmetics/em_laugh.png" alt=""></div>
+        <div class="meta"><div><div class="name">Laugh</div><div class="id">EM_LAUGH</div></div><div class="rar common">Common</div></div>
+      </div>
+      <div class="item">
+        <div class="frame sq"><img src="cosmetics/em_shock.png" alt=""></div>
+        <div class="meta"><div><div class="name">Shock</div><div class="id">EM_SHOCK</div></div><div class="rar common">Common</div></div>
+      </div>
+      <div class="item">
+        <div class="frame sq"><img src="cosmetics/em_vodka.png" alt=""></div>
+        <div class="meta"><div><div class="name">Vodka Toast</div><div class="id">EM_VODKA</div></div><div class="rar rare">Rare</div></div>
+      </div>
+      <div class="item">
+        <div class="frame sq"><img src="cosmetics/em_bear.png" alt=""></div>
+        <div class="meta"><div><div class="name">Bear Slap</div><div class="id">EM_BEAR</div></div><div class="rar epic">Epic</div></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="footer">
+    <div>FILE NO. DRK-COS-2025-MVP · 35/35 ITEMS LOGGED</div>
+    <div>RENDERED 16-COLOR PIXEL · GRAIN ON · SEPIA 0.10</div>
+    <div>END OF FILE</div>
+  </div>
+</div>
+</body>
+</html>

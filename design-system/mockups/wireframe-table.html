@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Durak — Table (Lo-Fi)</title>
+<style>
+  html,body{margin:0;background:#fafafa;color:#222;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+  #host{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#e5e5e5}
+  #stage{
+    width:1280px;height:720px;background:#fff;
+    border:1px solid #999;position:relative;transform-origin:center center;
+  }
+  .box{position:absolute;border:1.5px dashed #555;background:rgba(0,0,0,.02);
+    display:flex;align-items:center;justify-content:center;
+    flex-direction:column;text-align:center;padding:6px;box-sizing:border-box}
+  .box .t{font-weight:700;font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+  .box .s{font-size:9px;color:#777;margin-top:2px;font-weight:400;letter-spacing:0;text-transform:none;line-height:1.35}
+  .solid{border-style:solid}
+
+  /* Player slot in top bar */
+  .pslot{position:relative;border:1.5px dashed #555;background:rgba(0,0,0,.03);
+    display:flex;align-items:center;gap:6px;padding:4px 6px;box-sizing:border-box;height:48px;flex:1;min-width:0}
+  .pslot .av{width:36px;height:36px;border:1.5px solid #555;border-radius:50%;flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;font-size:8px;color:#777;background:#fff}
+  .pslot .meta{display:flex;flex-direction:column;min-width:0;flex:1}
+  .pslot .h{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pslot .r{font-size:9px;color:#777;letter-spacing:.04em}
+  .pslot .cc{position:absolute;top:2px;right:4px;font-size:8px;color:#666;
+    background:#fff;border:1px solid #999;padding:0 3px;border-radius:2px;font-weight:700}
+  .pslot.def{border-color:#c70;background:rgba(200,150,50,.08)}
+  .pslot.atk{border-color:#a33;background:rgba(200,50,50,.08)}
+  .pslot.out{opacity:.4;border-style:dotted}
+  .pslot .role{position:absolute;bottom:1px;left:6px;font-size:8px;font-weight:700;letter-spacing:.06em;color:#444}
+
+  /* Speech / announce bubble next to player */
+  .announce{position:absolute;border:1.2px dashed #888;background:#fff;padding:3px 6px;
+    font-size:9px;color:#444;letter-spacing:.04em;text-transform:uppercase;font-weight:700;
+    border-radius:8px;white-space:nowrap}
+  .announce::before{content:"";position:absolute;top:-4px;left:14px;width:6px;height:6px;
+    background:#fff;border-left:1.2px dashed #888;border-top:1.2px dashed #888;transform:rotate(45deg)}
+
+  .pin{position:absolute;width:14px;height:14px;border-radius:50%;background:#e44;color:#fff;
+    font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;
+    border:1px solid #c22;z-index:5}
+</style>
+</head>
+<body>
+<div id="host">
+  <div id="stage" data-screen-label="01 Table — Lo-Fi (FFA)">
+
+    <!-- THIN APP BAR -->
+    <div class="box solid" style="left:0;top:0;right:0;height:24px">
+      <div class="t" style="position:absolute;left:10px;top:6px">[ DURAK ]  MATCH №4471 · RANKED FFA · 6P</div>
+      <div class="t" style="position:absolute;right:90px;top:6px">[ TIMER 12:04 ]</div>
+      <div class="t" style="position:absolute;right:10px;top:6px">[ LEAVE ]</div>
+    </div>
+
+    <!-- PLAYER SLOTS — across top, up to 6 (you = slot 1, others 2..6) -->
+    <div style="position:absolute;left:10px;right:10px;top:30px;height:54px;display:flex;gap:6px">
+      <div class="pslot atk">
+        <div class="av">AV</div>
+        <div class="meta"><div class="h">PETROV_84 (YOU)</div><div class="r">RANK V · 1284</div></div>
+        <div class="cc">6</div>
+        <div class="role" style="color:#a33">ATTACKER</div>
+      </div>
+      <div class="pslot def">
+        <div class="av">AV</div>
+        <div class="meta"><div class="h">IVANOV_QQ</div><div class="r">RANK VI · 1502</div></div>
+        <div class="cc">5</div>
+        <div class="role" style="color:#c70">DEFENDER</div>
+      </div>
+      <div class="pslot">
+        <div class="av">AV</div>
+        <div class="meta"><div class="h">KOLYA77</div><div class="r">RANK IV · 980</div></div>
+        <div class="cc">6</div>
+        <div class="role">WAITING</div>
+      </div>
+      <div class="pslot">
+        <div class="av">AV</div>
+        <div class="meta"><div class="h">GUEST_2210</div><div class="r">RANK III · 712</div></div>
+        <div class="cc">6</div>
+        <div class="role">WAITING</div>
+      </div>
+      <div class="pslot">
+        <div class="av">AV</div>
+        <div class="meta"><div class="h">OPP_AX91</div><div class="r">RANK V · 1190</div></div>
+        <div class="cc">6</div>
+        <div class="role">WAITING</div>
+      </div>
+      <div class="pslot out">
+        <div class="av">AV</div>
+        <div class="meta"><div class="h">SOFA_LORD</div><div class="r">ELIM. ROUND 4</div></div>
+        <div class="cc">—</div>
+        <div class="role" style="color:#777">OUT</div>
+      </div>
+    </div>
+
+    <!-- ANNOUNCE BUBBLES (move-call examples) -->
+    <div class="announce" style="left:230px;top:90px">"PODKIDIVAYU 8♥"</div>
+    <div class="announce" style="left:430px;top:90px">"BERU…"</div>
+
+    <!-- OPPONENT HAND PREVIEWS — small fanned face-down stacks under each opponent slot -->
+    <div class="box" style="left:200px;top:108px;width:160px;height:36px">
+      <div class="t">OPP HAND PREVIEW</div>
+      <div class="s">tiny face-down fan · count badge</div>
+    </div>
+    <div class="box" style="left:380px;top:108px;width:160px;height:36px">
+      <div class="t">OPP HAND PREVIEW</div>
+    </div>
+    <div class="box" style="left:560px;top:108px;width:160px;height:36px">
+      <div class="t">OPP HAND PREVIEW</div>
+    </div>
+    <div class="box" style="left:740px;top:108px;width:160px;height:36px">
+      <div class="t">OPP HAND PREVIEW</div>
+    </div>
+    <div class="box" style="left:920px;top:108px;width:160px;height:36px"
+         style2="">
+      <div class="t">OPP HAND PREVIEW (out)</div>
+    </div>
+
+    <!-- DECK + KOZYR (left middle) -->
+    <div class="box" style="left:24px;top:170px;width:200px;height:200px">
+      <div class="t">DECK + KOZYR</div>
+      <div class="s">stack · trump card sideways underneath · "14 LEFT" counter</div>
+    </div>
+
+    <!-- BITA / DISCARD (right middle) -->
+    <div class="box" style="right:24px;top:170px;width:200px;height:200px">
+      <div class="t">BITA (DISCARD)</div>
+      <div class="s">spent cards · count badge "22"</div>
+    </div>
+
+    <!-- PLAY AREA (centre) -->
+    <div class="box solid" style="left:50%;top:170px;transform:translateX(-50%);
+      width:740px;height:340px;background:rgba(80,120,80,.06)">
+      <div class="t">PLAY AREA · ATTACK / DEFENCE PAIRS</div>
+      <div class="s">attacker plays bottom card · defender beats by laying second card across at angle</div>
+      <div class="s" style="margin-top:6px">up to 6 pairs · empty slots show "BEAT IT" hint</div>
+      <div class="s" style="margin-top:8px;font-style:italic">in FFA, ANY non-defender player may pile on with same-rank cards</div>
+    </div>
+
+    <!-- EMOTE / CHAT WHEEL (left of action bar) -->
+    <div class="box" style="left:24px;top:540px;width:160px;height:80px">
+      <div class="t">EMOTE WHEEL</div>
+      <div class="s">[E] open · 8 slots · gg / nice / oof / smile / shrug / clap / spit / bow</div>
+    </div>
+
+    <!-- ACTION BAR — slimmer -->
+    <div class="box" style="left:50%;top:540px;transform:translateX(-50%);width:560px;height:34px">
+      <div class="t">ACTION BAR · CONTEXTUAL</div>
+      <div class="s">PLAY {card} · BERU · OTBOY · PASS (perevodnoy) · PILE-ON (FFA)</div>
+    </div>
+
+    <!-- CHAT LOG (right of action bar) -->
+    <div class="box" style="right:24px;top:540px;width:160px;height:80px">
+      <div class="t">CHAT / ANNOUNCE LOG</div>
+      <div class="s">scrolling log of moves & emotes · "/" focus</div>
+    </div>
+
+    <!-- MY HAND -->
+    <div class="box" style="left:50%;top:580px;transform:translateX(-50%);width:740px;height:110px">
+      <div class="t">MY HAND</div>
+      <div class="s">6+ cards face-up, fanned · selected raises 22px · ←→ select · ↵ play</div>
+    </div>
+
+    <!-- BOTTOM KEY HINTS — slim -->
+    <div class="box solid" style="left:0;bottom:0;right:0;height:22px">
+      <div class="t" style="position:absolute;left:10px;top:5px">
+        [← →] SELECT · [↵] PLAY · [B] BERU · [O] OTBOY · [P] PILE-ON · [E] EMOTE · [/] CHAT · [ESC] LEAVE
+      </div>
+    </div>
+
+    <!-- ANNOTATION PINS -->
+    <div class="pin" style="left:10px;top:30px">1</div>
+    <div class="pin" style="left:215px;top:80px">2</div>
+    <div class="pin" style="left:215px;top:140px">3</div>
+    <div class="pin" style="left:30px;top:165px">4</div>
+    <div class="pin" style="left:1230px;top:165px">5</div>
+    <div class="pin" style="left:920px;top:165px">6</div>
+    <div class="pin" style="left:30px;top:535px">7</div>
+    <div class="pin" style="left:1230px;top:535px">8</div>
+    <div class="pin" style="left:910px;top:575px">9</div>
+
+  </div>
+</div>
+
+<!-- Side annotations -->
+<div style="position:fixed;right:12px;top:40px;width:280px;background:#fff;border:1px solid #999;padding:14px 16px;font-family:ui-monospace,Menlo,monospace;font-size:11px;line-height:1.5;max-height:90vh;overflow:auto">
+  <b style="display:block;margin-bottom:8px;text-transform:uppercase;letter-spacing:.06em;font-size:10px;color:#444">Notes — FFA up to 6P</b>
+  <p><b style="color:#e44">1</b> Player slot strip — up to 6 across the top. You're always slot 1 (left). Each slot: avatar, handle, rank, card-count badge, role chip (ATTACKER / DEFENDER / WAITING / OUT). Eliminated players dim and lock.</p>
+  <p><b style="color:#e44">2</b> Announce bubble — pops above the slot when a player calls a move ("PODKIDIVAYU 8♥", "BERU…", "OTBOY"). Auto-dismisses after ~1.5s. Tied to SFX.</p>
+  <p><b style="color:#e44">3</b> Opponent hand preview — small face-down fan under each opponent's slot. Card-count is also on the role chip; this is mostly visual rhythm.</p>
+  <p><b style="color:#e44">4</b> Deck + kozyr — unchanged from previous wireframe.</p>
+  <p><b style="color:#e44">5</b> Bita — unchanged.</p>
+  <p><b style="color:#e44">6</b> Play area — bigger now that player strip absorbed the top space. In FFA any non-defender may pile-on with matching ranks.</p>
+  <p><b style="color:#e44">7</b> Emote wheel — radial 8-slot picker. [E] to open, mouse or keys to fire. Animates above your avatar.</p>
+  <p><b style="color:#e44">8</b> Chat / announce log — scrolling text feed of moves, emotes, system events. "/" to focus chat input.</p>
+  <p><b style="color:#e44">9</b> Action bar — slimmer; context-aware verbs only.</p>
+
+  <b style="display:block;margin:14px 0 6px;text-transform:uppercase;letter-spacing:.06em;font-size:10px;color:#444">Open questions</b>
+  <ul style="margin:0;padding-left:18px">
+    <li>FFA turn order: rotate clockwise, or attacker-of-choice?</li>
+    <li>When eliminated: spectator mode, or kicked?</li>
+    <li>Emote palette: 8 fixed or unlockable?</li>
+    <li>Announce bubble: stamped paper look, or simple speech bubble?</li>
+  </ul>
+</div>
+
+<script>
+function fit(){
+  const h = document.getElementById('host');
+  const s = document.getElementById('stage');
+  const sx = h.clientWidth / 1280, sy = h.clientHeight / 720;
+  s.style.transform = `scale(${Math.min(sx,sy,1) * 0.78})`;
+}
+addEventListener('resize',fit); fit();
+</script>
+</body>
+</html>

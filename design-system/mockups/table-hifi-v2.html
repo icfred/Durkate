@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Durak — Table (Hi-Fi)</title>
+<link rel="stylesheet" href="../../colors_and_type.css">
+<style>
+  html,body{margin:0;background:#000;overflow:hidden}
+  #host{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
+  #stage{
+    width:1280px;height:720px;background:#0e0e14;
+    position:relative;transform-origin:center center;overflow:hidden;
+    box-shadow:0 0 0 1px #2a2a40,0 8px 32px rgba(0,0,0,.8);
+    image-rendering:pixelated;
+  }
+
+  /* felt */
+  .felt{
+    position:absolute;left:18px;right:18px;top:96px;bottom:60px;
+    background:radial-gradient(ellipse at 50% 45%, #2d4a35 0%, #1f3527 55%, #14201a 100%);
+    border:1px solid #0a120e;
+    box-shadow:inset 0 0 0 2px rgba(255,255,255,.03), inset 0 0 60px rgba(0,0,0,.6);
+  }
+  .felt::after{
+    content:"";position:absolute;inset:0;pointer-events:none;opacity:.45;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.5 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+    background-size:200px 200px;mix-blend-mode:overlay;
+  }
+
+  /* app bar */
+  .appbar{
+    position:absolute;left:0;right:0;top:0;height:32px;background:#0a0a10;
+    border-bottom:1px solid #2a2a40;display:flex;align-items:center;padding:0 14px;gap:18px;
+    font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;color:#808090;text-transform:uppercase;z-index:20;
+  }
+  .appbar .brand{font-family:var(--font-display);font-weight:700;font-size:13px;letter-spacing:.22em;color:#c83232}
+  .appbar .timer{font-family:var(--font-pixel);font-size:18px;color:#ffd866;letter-spacing:0;line-height:1}
+  .appbar .leave{cursor:pointer;color:#ddddee;border:1px solid #404060;padding:2px 8px}
+
+  /* player strip — banners */
+  .pstrip{position:absolute;left:14px;right:14px;top:38px;height:60px;display:grid;gap:8px;z-index:10}
+  .pstrip[data-count="2"]{grid-template-columns:repeat(2,1fr);max-width:760px;left:50%;transform:translateX(-50%)}
+  .pstrip[data-count="3"]{grid-template-columns:repeat(3,1fr)}
+  .pstrip[data-count="4"]{grid-template-columns:repeat(4,1fr)}
+  .pstrip[data-count="5"]{grid-template-columns:repeat(5,1fr)}
+  .pstrip[data-count="6"]{grid-template-columns:repeat(6,1fr)}
+
+  /* banner = pennant shape, hand-drawn feel */
+  .pslot{
+    position:relative;height:60px;display:flex;align-items:stretch;
+    font-family:var(--font-mono);
+  }
+  .banner{
+    position:relative;flex:1;display:flex;align-items:center;gap:8px;
+    background:#1a1a26;border:1px solid #2a2a40;padding:5px 10px 5px 6px;
+    /* swallowtail right edge */
+    clip-path:polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 8px 50%);
+    padding-left:18px;
+  }
+  .pslot.atk .banner{background:#3a1414;border-color:#c83232}
+  .pslot.def .banner{background:#3d3210;border-color:#ffd866}
+  .pslot.you .banner{box-shadow:inset 0 0 0 1px #4a90e2}
+  .pslot.out .banner{opacity:.42;filter:grayscale(.6)}
+
+  /* pixel avatar canvas */
+  .av{
+    width:42px;height:42px;flex-shrink:0;background:#0a0a10;
+    border:1px solid #404060;image-rendering:pixelated;position:relative;
+  }
+  .av svg{display:block;width:100%;height:100%;image-rendering:pixelated}
+
+  /* card-count "deck" badge — stack of mini cards */
+  .deckbadge{position:absolute;right:14px;bottom:-6px;display:flex;align-items:flex-end;height:20px;pointer-events:none}
+  .deckbadge .mc{
+    width:10px;height:14px;background:#fafaf2;border:1px solid #0a0a14;border-radius:1.5px;
+    box-shadow:0 1px 0 #000;margin-left:-7px;
+  }
+  .deckbadge .mc:first-child{margin-left:0}
+  .deckbadge .num{
+    position:absolute;top:-9px;right:-2px;background:#0a0a10;color:#ddddee;
+    font-family:var(--font-pixel);font-size:11px;letter-spacing:0;line-height:1;
+    padding:1px 4px 0;border:1px solid #404060;
+  }
+  /* alert states based on count */
+  .pslot[data-cards="low"] .deckbadge .num{color:#ffd866;border-color:#ffd866;animation:pulseGold 1s var(--ease-snap) infinite}
+  .pslot[data-cards="critical"] .deckbadge .num{color:#fafaf2;background:#c83232;border-color:#7a1a1a;animation:pulseRed .55s var(--ease-snap) infinite}
+  .pslot[data-cards="critical"] .deckbadge .mc{filter:drop-shadow(0 0 3px rgba(200,50,50,.7))}
+  @keyframes pulseGold{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+  @keyframes pulseRed{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(200,50,50,.6)}50%{transform:scale(1.18);box-shadow:0 0 0 4px rgba(200,50,50,0)}}
+
+  .meta{display:flex;flex-direction:column;min-width:0;flex:1;gap:1px;line-height:1.1}
+  .h{font-family:var(--font-display);font-weight:700;font-size:12px;letter-spacing:.12em;color:#ddddee;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .h .me{color:#4a90e2;font-size:9px;letter-spacing:.18em;margin-left:4px}
+  .r{font-size:9px;color:#a0a0b0;letter-spacing:.06em;text-transform:uppercase}
+  .role{
+    position:absolute;top:-7px;right:18px;
+    font-size:8px;font-weight:700;letter-spacing:.14em;
+    padding:2px 6px;text-transform:uppercase;font-family:var(--font-mono);
+    border:1px solid;
+  }
+  .pslot.atk .role{background:#c83232;color:#fff;border-color:#7a1a1a}
+  .pslot.def .role{background:#ffd866;color:#1a1a0a;border-color:#5a4310}
+  .pslot:not(.atk):not(.def):not(.out) .role{background:#1a1a26;color:#a0a0b0;border-color:#2a2a40}
+  .pslot.out .role{background:#1a1a22;color:#666;border-color:#2a2a40}
+
+  /* announce bubble */
+  .announce{
+    position:absolute;background:var(--paper-90);color:var(--ink-90);
+    border:1px solid var(--ink-100);box-shadow:2px 2px 0 var(--ink-100);
+    padding:5px 10px 4px;font-family:var(--font-display);font-weight:700;
+    font-size:11px;letter-spacing:.16em;text-transform:uppercase;transform:rotate(-2deg);z-index:15;
+  }
+  .announce::before{content:"";position:absolute;top:-5px;left:18px;width:8px;height:8px;background:var(--paper-90);border-left:1px solid var(--ink-100);border-top:1px solid var(--ink-100);transform:rotate(45deg)}
+  .suit-r{color:#c83232}
+
+  /* emote bubble — ascii face */
+  .emote{
+    position:absolute;background:var(--paper-90);color:var(--ink-90);
+    border:1px solid var(--ink-100);box-shadow:2px 2px 0 var(--ink-100);
+    padding:8px 10px 6px;font-family:var(--font-pixel);font-size:18px;letter-spacing:0;
+    z-index:16;line-height:1;
+  }
+  .emote::before{content:"";position:absolute;bottom:-5px;left:14px;width:8px;height:8px;background:var(--paper-90);border-right:1px solid var(--ink-100);border-bottom:1px solid var(--ink-100);transform:rotate(45deg)}
+  .emote .lbl{font-family:var(--font-mono);font-size:8px;color:var(--ink-70);letter-spacing:.1em;text-transform:uppercase;display:block;margin-top:2px}
+
+  /* deck stack */
+  .deck{position:absolute;left:36px;top:240px;width:170px;height:200px}
+  .deck .stack{position:relative;width:80px;height:120px;margin-top:34px}
+  .deck .stack .b{position:absolute;width:80px;height:120px;border-radius:8px;
+    background:linear-gradient(135deg,#2a2a3a 0 50%,#1f1f2c 50% 100%);
+    border:1px solid #0a0a14;box-shadow:0 2px 0 #000;}
+  .deck .stack .b::before{content:"";position:absolute;inset:6px;border:1.5px solid #404068;border-radius:3px}
+  .deck .stack .b::after{content:"D";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#404068;font-family:var(--font-display);font-weight:700;font-size:34px}
+  .deck .stack .b1{transform:translate(0,0)}
+  .deck .stack .b2{transform:translate(2px,2px)}
+  .deck .stack .b3{transform:translate(4px,4px)}
+
+  /* trump card — proper face card laid sideways under deck */
+  .trump-host{position:absolute;left:18px;top:250px;width:140px;height:100px;transform:rotate(-90deg);transform-origin:80px 50px;z-index:1}
+  .label{position:absolute;font-family:var(--font-mono);font-size:9px;color:#a0a0b0;letter-spacing:.1em;text-transform:uppercase}
+  .label .n{font-family:var(--font-pixel);font-size:14px;color:#ddddee;letter-spacing:0;margin-right:4px}
+  .label .gold{color:#ffd866}
+
+  /* bita */
+  .bita{position:absolute;right:36px;top:240px;width:170px;height:180px;display:flex;align-items:center;justify-content:flex-end;gap:14px}
+  .bita .lbl{font-family:var(--font-mono);font-size:9px;color:#a0a0b0;letter-spacing:.1em;text-transform:uppercase;text-align:right}
+  .bita .lbl .n{font-family:var(--font-pixel);font-size:32px;color:#ddddee;display:block;line-height:1;letter-spacing:0;margin-bottom:2px}
+  .bita .pile{position:relative;width:80px;height:120px;opacity:.85}
+  .bita .pile .b{position:absolute;width:80px;height:120px;border-radius:8px;background:linear-gradient(135deg,#2a2a3a 0 50%,#1f1f2c 50% 100%);border:1px solid #0a0a14;box-shadow:0 2px 0 #000}
+  .bita .pile .b::before{content:"";position:absolute;inset:6px;border:1.5px solid #404068;border-radius:3px}
+  .bita .pile .b1{transform:rotate(-12deg) translate(-3px,2px)}
+  .bita .pile .b2{transform:rotate(4deg) translate(0,0)}
+  .bita .pile .b3{transform:rotate(-3deg) translate(2px,-2px)}
+
+  /* play area */
+  .pairs{position:absolute;left:50%;top:160px;transform:translateX(-50%);width:900px;height:320px;display:flex;align-items:flex-start;justify-content:center;gap:16px;z-index:8;padding-top:20px}
+  .pair{position:relative;width:90px;height:200px}
+  .card{
+    position:absolute;width:80px;height:120px;background:#fafaf2;
+    border:1px solid #0a0a14;border-radius:8px;
+    box-shadow:0 4px 0 rgba(0,0,0,.4);
+    font-family:var(--font-display);font-weight:700;
+    padding:5px 7px;box-sizing:border-box;
+    display:flex;flex-direction:column;justify-content:space-between;
+  }
+  .card .corner{font-size:18px;line-height:1}
+  .card .corner .s{font-family:'Times New Roman',serif;font-size:13px;display:block;margin-top:1px}
+  .card .pip{font-family:'Times New Roman',serif;font-size:42px;text-align:center;align-self:center;line-height:1}
+  .card .corner.bot{transform:rotate(180deg);text-align:right}
+  .card.red{color:#c83232}
+  .card.black{color:#202020}
+  .card.atk{top:0;left:0}
+  .card.def{top:24px;left:18px;transform:rotate(8deg)}
+  .card.trump-glow{box-shadow:0 0 0 2px #ffd866, 0 4px 0 rgba(0,0,0,.4)}
+
+  /* multi-attack stack: many attackers piled, opaque, fanned */
+  .pair.stacked .stk{position:absolute;width:80px;height:120px}
+  .pair.stacked .stk:nth-child(1){top:0;left:-6px;transform:rotate(-6deg)}
+  .pair.stacked .stk:nth-child(2){top:2px;left:0;transform:rotate(-1deg)}
+  .pair.stacked .stk:nth-child(3){top:4px;left:6px;transform:rotate(4deg)}
+  .pair.stacked .stk:nth-child(4){top:6px;left:12px;transform:rotate(8deg)}
+  .pair .beatit{position:absolute;left:50%;top:148px;transform:translateX(-50%);font-family:var(--font-mono);font-size:9px;color:#ffd866;letter-spacing:.16em;text-transform:uppercase;white-space:nowrap;animation:pulseGold 1s ease-in-out infinite}
+  .pair .threwby{position:absolute;left:50%;top:148px;transform:translateX(-50%);font-family:var(--font-mono);font-size:8px;color:#a0a0b0;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+
+  /* my hand */
+  .myhand{position:absolute;left:50%;bottom:80px;transform:translateX(-50%);height:160px;display:flex;align-items:flex-end;justify-content:center;z-index:9}
+  .myhand .card{position:relative;width:90px;height:128px;margin-left:-26px;transition:transform 140ms cubic-bezier(.4,0,.2,1)}
+  .myhand .card:first-child{margin-left:0}
+  .myhand .card:nth-child(1){transform:rotate(-7deg) translateY(8px)}
+  .myhand .card:nth-child(2){transform:rotate(-4deg) translateY(3px)}
+  .myhand .card:nth-child(3){transform:rotate(-1deg)}
+  .myhand .card:nth-child(4){transform:rotate(2deg)}
+  .myhand .card:nth-child(5){transform:rotate(5deg) translateY(3px)}
+  .myhand .card:nth-child(6){transform:rotate(8deg) translateY(8px)}
+  .myhand .card.sel{transform:translateY(-26px) rotate(0deg) !important;box-shadow:0 0 0 2px #4a90e2, 0 8px 0 rgba(0,0,0,.5);z-index:5}
+  .myhand .card .corner{font-size:20px}
+  .myhand .card .corner .s{font-size:14px}
+  .myhand .card .pip{font-size:46px}
+  .myhand .card.invalid{filter:grayscale(1) brightness(.55);opacity:.7;cursor:not-allowed}
+  .myhand .card.invalid .pip,.myhand .card.invalid .corner{color:#666 !important}
+
+  /* sparkle on trump cards */
+  .sparkle{position:absolute;pointer-events:none;width:8px;height:8px;color:#ffd866;font-family:var(--font-pixel);font-size:11px;line-height:1;letter-spacing:0;text-shadow:0 0 4px #ffd866}
+  .myhand .card .sparkle{animation:twinkle 1.4s ease-in-out infinite}
+  .myhand .card .sparkle:nth-child(1){top:6px;right:8px;animation-delay:0s}
+  .myhand .card .sparkle:nth-child(2){top:36px;left:6px;animation-delay:.45s}
+  .myhand .card .sparkle:nth-child(3){bottom:14px;right:14px;animation-delay:.9s}
+  @keyframes twinkle{0%,100%{opacity:.2;transform:scale(.7)}50%{opacity:1;transform:scale(1.3)}}
+
+  /* action bar */
+  .actbar{position:absolute;left:50%;bottom:36px;transform:translateX(-50%);display:flex;gap:8px;z-index:11}
+  .btn{position:relative;font-family:var(--font-display);font-weight:700;font-size:12px;letter-spacing:.2em;text-transform:uppercase;padding:8px 16px 7px;border:2px solid;border-radius:0;cursor:pointer;background-clip:padding-box;display:inline-flex;align-items:center;gap:8px}
+  .btn .kbd{display:inline-flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:9px;font-weight:700;background:rgba(0,0,0,.45);border:1px solid rgba(0,0,0,.6);border-bottom-width:2px;padding:1px 5px;min-width:12px;letter-spacing:.04em}
+  .btn-primary{background:#c83232;color:#fafaf2;border-color:#7a1a1a;box-shadow:3px 3px 0 #000;transform:rotate(-1deg)}
+  .btn-warn{background:#ffd866;color:#1a1a0a;border-color:#5a4310;box-shadow:3px 3px 0 #000;transform:rotate(.6deg)}
+  .btn-sec{background:#2a2a40;color:#ddddee;border-color:#0a0a14;box-shadow:3px 3px 0 #000}
+  .btn-ghost{background:transparent;color:#ddddee;border-color:#404060;box-shadow:3px 3px 0 #0a0a14}
+
+  .emote-btn{position:absolute;left:36px;bottom:36px;width:46px;height:46px;border:1px solid #404060;background:#16161e;color:#ddddee;font-family:var(--font-display);font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:2px 2px 0 #000}
+  .emote-btn .lbl{position:absolute;bottom:-16px;font-size:8px;color:#808090;font-family:var(--font-mono);letter-spacing:.12em;text-transform:uppercase;font-weight:700}
+
+  .chatlog{position:absolute;right:36px;bottom:32px;width:230px;max-height:130px;background:rgba(10,10,16,.78);border:1px solid #2a2a40;padding:8px 10px;font-family:var(--font-mono);font-size:10px;color:#ddddee;letter-spacing:.04em;line-height:1.55;overflow:hidden}
+  .chatlog .l{display:block;color:#a0a0b0}
+  .chatlog .l .h{color:#4a90e2;font-weight:700}
+  .chatlog .l .a{color:#c83232;font-weight:700}
+  .chatlog .l .d{color:#ffd866;font-weight:700}
+  .chatlog .l .sys{color:#666;font-style:italic}
+
+  .hints{position:absolute;left:0;right:0;bottom:0;height:24px;background:#0a0a10;border-top:1px solid #2a2a40;display:flex;align-items:center;padding:0 14px;gap:18px;font-family:var(--font-mono);font-size:9px;color:#666;letter-spacing:.1em;text-transform:uppercase;z-index:20}
+  .hints .k{display:inline-flex;align-items:center;gap:5px}
+  .hints .kbd{display:inline-flex;align-items:center;justify-content:center;background:#1a1a22;border:1px solid #2a2a40;border-bottom-width:2px;padding:1px 5px;min-width:14px;color:#ddddee;font-weight:700;font-size:9px}
+</style>
+</head>
+<body>
+
+<!-- Reusable pixel-art "Russia-dude" avatars: head + ushanka + beard variations.
+     Each is a 16x16 SVG drawn with explicit rect "pixels". -->
+<svg width="0" height="0" style="position:absolute;visibility:hidden">
+  <defs>
+
+    <!-- Avatar A — red ushanka, blonde beard -->
+    <symbol id="ava-a" viewBox="0 0 16 16">
+      <rect width="16" height="16" fill="#1f3527"/>
+      <!-- ushanka top -->
+      <rect x="3" y="2" width="10" height="3" fill="#7a1a1a"/>
+      <rect x="2" y="4" width="12" height="2" fill="#7a1a1a"/>
+      <rect x="2" y="3" width="2" height="3" fill="#a02828"/>
+      <rect x="4" y="2" width="2" height="1" fill="#a02828"/>
+      <!-- ear flaps -->
+      <rect x="1" y="6" width="2" height="3" fill="#5a1010"/>
+      <rect x="13" y="6" width="2" height="3" fill="#5a1010"/>
+      <!-- face -->
+      <rect x="3" y="6" width="10" height="5" fill="#e6c19a"/>
+      <rect x="4" y="8" width="1" height="1" fill="#1a1a0a"/>
+      <rect x="11" y="8" width="1" height="1" fill="#1a1a0a"/>
+      <rect x="6" y="9" width="4" height="1" fill="#c89060"/>
+      <!-- beard -->
+      <rect x="3" y="11" width="10" height="3" fill="#d4b878"/>
+      <rect x="4" y="11" width="8" height="1" fill="#e6c19a"/>
+      <rect x="6" y="11" width="4" height="1" fill="#c89060"/>
+      <rect x="2" y="12" width="1" height="2" fill="#d4b878"/>
+      <rect x="13" y="12" width="1" height="2" fill="#d4b878"/>
+      <!-- coat -->
+      <rect x="2" y="14" width="12" height="2" fill="#3a3a4a"/>
+    </symbol>
+
+    <!-- Avatar B — grey ushanka, dark beard, scar -->
+    <symbol id="ava-b" viewBox="0 0 16 16">
+      <rect width="16" height="16" fill="#1a2a35"/>
+      <rect x="3" y="2" width="10" height="3" fill="#3a3a44"/>
+      <rect x="2" y="4" width="12" height="2" fill="#3a3a44"/>
+      <rect x="3" y="2" width="2" height="3" fill="#5a5a64"/>
+      <rect x="1" y="6" width="2" height="3" fill="#252530"/>
+      <rect x="13" y="6" width="2" height="3" fill="#252530"/>
+      <rect x="3" y="6" width="10" height="5" fill="#d4a57a"/>
+      <!-- scar -->
+      <rect x="9" y="7" width="1" height="3" fill="#9a3030"/>
+      <rect x="4" y="8" width="1" height="1" fill="#1a1a0a"/>
+      <rect x="11" y="8" width="1" height="1" fill="#1a1a0a"/>
+      <rect x="6" y="9" width="4" height="1" fill="#a07050"/>
+      <!-- beard dark -->
+      <rect x="3" y="11" width="10" height="3" fill="#3a2418"/>
+      <rect x="6" y="11" width="4" height="1" fill="#5a3424"/>
+      <rect x="2" y="12" width="1" height="2" fill="#3a2418"/>
+      <rect x="13" y="12" width="1" height="2" fill="#3a2418"/>
+      <rect x="2" y="14" width="12" height="2" fill="#2a3a4a"/>
+    </symbol>
+
+    <!-- Avatar C — woman, headscarf -->
+    <symbol id="ava-c" viewBox="0 0 16 16">
+      <rect width="16" height="16" fill="#3a1a1a"/>
+      <!-- scarf -->
+      <rect x="2" y="2" width="12" height="6" fill="#c83232"/>
+      <rect x="3" y="3" width="10" height="1" fill="#e85050"/>
+      <rect x="2" y="2" width="2" height="2" fill="#a02828"/>
+      <rect x="12" y="2" width="2" height="2" fill="#a02828"/>
+      <!-- knot under chin -->
+      <rect x="5" y="11" width="6" height="2" fill="#c83232"/>
+      <rect x="6" y="11" width="4" height="1" fill="#e85050"/>
+      <!-- face -->
+      <rect x="4" y="6" width="8" height="5" fill="#e8c5a0"/>
+      <rect x="5" y="8" width="1" height="1" fill="#1a1a0a"/>
+      <rect x="10" y="8" width="1" height="1" fill="#1a1a0a"/>
+      <rect x="7" y="9" width="2" height="1" fill="#c08050"/>
+      <!-- coat -->
+      <rect x="2" y="13" width="12" height="3" fill="#5a3a3a"/>
+    </symbol>
+
+    <!-- Avatar D — fur hat, monocle, gold tooth -->
+    <symbol id="ava-d" viewBox="0 0 16 16">
+      <rect width="16" height="16" fill="#252035"/>
+      <rect x="2" y="2" width="12" height="4" fill="#3a2814"/>
+      <rect x="3" y="3" width="10" height="1" fill="#5a3a1c"/>
+      <rect x="2" y="2" width="2" height="3" fill="#1a1208"/>
+      <rect x="12" y="2" width="2" height="3" fill="#1a1208"/>
+      <rect x="3" y="6" width="10" height="5" fill="#d4a57a"/>
+      <!-- monocle -->
+      <rect x="9" y="7" width="3" height="3" fill="none" stroke="#ffd866" stroke-width=".5"/>
+      <rect x="4" y="8" width="1" height="1" fill="#1a1a0a"/>
+      <rect x="10" y="8" width="1" height="1" fill="#1a1a0a"/>
+      <!-- gold tooth -->
+      <rect x="7" y="10" width="1" height="1" fill="#ffd866"/>
+      <rect x="8" y="10" width="1" height="1" fill="#a07050"/>
+      <!-- mustache curl -->
+      <rect x="5" y="10" width="6" height="1" fill="#3a2418"/>
+      <rect x="4" y="11" width="2" height="1" fill="#3a2418"/>
+      <rect x="10" y="11" width="2" height="1" fill="#3a2418"/>
+      <rect x="2" y="14" width="12" height="2" fill="#2a2030"/>
+    </symbol>
+
+  </defs>
+</svg>
+
+<div id="host">
+  <div id="stage" data-screen-label="01 Table — Hi-Fi (4P)">
+
+    <div class="appbar">
+      <span class="brand">DURAK</span>
+      <span>MATCH №4471</span>
+      <span>RANKED · 4 PLAYERS</span>
+      <span style="flex:1"></span>
+      <span style="color:#666">DEFENDER CLOCK</span>
+      <span class="timer">00:14</span>
+      <span class="leave">LEAVE</span>
+    </div>
+
+    <div class="pstrip" data-count="4">
+
+      <div class="pslot you atk" data-cards="mid">
+        <div class="banner">
+          <div class="av"><svg viewBox="0 0 16 16"><use href="#ava-a"/></svg></div>
+          <div class="meta">
+            <div class="h">PETROV_84<span class="me">YOU</span></div>
+            <div class="r">RANK V · 1284 KP</div>
+          </div>
+          <div class="role">ATTACK</div>
+          <div class="deckbadge">
+            <span class="mc"></span><span class="mc"></span><span class="mc"></span><span class="mc"></span><span class="mc"></span>
+            <span class="num">6</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pslot def" data-cards="mid">
+        <div class="banner">
+          <div class="av"><svg viewBox="0 0 16 16"><use href="#ava-b"/></svg></div>
+          <div class="meta">
+            <div class="h">IVANOV_QQ</div>
+            <div class="r">RANK VI · 1502 KP</div>
+          </div>
+          <div class="role">DEFEND</div>
+          <div class="deckbadge">
+            <span class="mc"></span><span class="mc"></span><span class="mc"></span><span class="mc"></span><span class="mc"></span>
+            <span class="num">5</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Concurrent attacker — also ATTACK role -->
+      <div class="pslot atk" data-cards="low">
+        <div class="banner">
+          <div class="av"><svg viewBox="0 0 16 16"><use href="#ava-c"/></svg></div>
+          <div class="meta">
+            <div class="h">KOLYA77</div>
+            <div class="r">RANK IV · 980 KP</div>
+          </div>
+          <div class="role">ATTACK</div>
+          <div class="deckbadge">
+            <span class="mc"></span><span class="mc"></span><span class="mc"></span>
+            <span class="num">3</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pslot" data-cards="critical">
+        <div class="banner">
+          <div class="av"><svg viewBox="0 0 16 16"><use href="#ava-d"/></svg></div>
+          <div class="meta">
+            <div class="h">GUEST_2210</div>
+            <div class="r">RANK III · 712 KP</div>
+          </div>
+          <div class="role">WAIT</div>
+          <div class="deckbadge">
+            <span class="mc"></span>
+            <span class="num">1</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="felt"></div>
+
+    <!-- Trump card: properly drawn 7♦ laid sideways under deck -->
+    <div class="trump-host">
+      <div class="card red" style="position:relative;width:120px;height:90px;box-shadow:0 0 0 2px #ffd866, 0 4px 0 #000">
+        <div class="corner">7<span class="s">♦</span></div>
+        <div class="pip" style="font-size:36px">♦</div>
+        <div class="corner bot">7<span class="s">♦</span></div>
+      </div>
+    </div>
+
+    <!-- Deck stack on top of trump -->
+    <div class="deck">
+      <div class="stack">
+        <div class="b b3"></div>
+        <div class="b b2"></div>
+        <div class="b b1"></div>
+      </div>
+      <div class="label" style="left:0;bottom:8px"><span class="n">14</span>LEFT · <span class="gold">TRUMP ♦</span></div>
+    </div>
+
+    <!-- Bita -->
+    <div class="bita">
+      <div class="lbl">BITA<span class="n">22</span>SPENT</div>
+      <div class="pile">
+        <div class="b b1"></div><div class="b b2"></div><div class="b b3"></div>
+      </div>
+    </div>
+
+    <!-- Announces from concurrent attackers -->
+    <div class="announce" style="left:38px;top:104px">THROWING 8<span class="suit-r">♥</span></div>
+    <div class="announce" style="left:600px;top:104px;transform:rotate(2deg);background:#3a1414;color:#fafaf2;border-color:#7a1a1a"><span style="color:#ffd866">KOLYA77</span> · PILES 6<span class="suit-r">♥</span></div>
+
+    <!-- Emote example -->
+    <div class="emote" style="left:340px;top:104px">¬‿¬<span class="lbl">ivanov_qq · sly</span></div>
+
+    <!-- Pairs row — first two defended, then a stack of four piled-on attackers waiting -->
+    <div class="pairs">
+      <div class="pair">
+        <div class="card black atk"><div class="corner">7<span class="s">♣</span></div><div class="pip">♣</div><div class="corner bot">7<span class="s">♣</span></div></div>
+        <div class="card black def"><div class="corner">9<span class="s">♣</span></div><div class="pip">♣</div><div class="corner bot">9<span class="s">♣</span></div></div>
+      </div>
+      <div class="pair">
+        <div class="card red atk"><div class="corner">10<span class="s">♥</span></div><div class="pip">♥</div><div class="corner bot">10<span class="s">♥</span></div></div>
+        <div class="card red def"><div class="corner">J<span class="s">♥</span></div><div class="pip">♥</div><div class="corner bot">J<span class="s">♥</span></div></div>
+      </div>
+
+      <!-- Awaiting defence — single attacker -->
+      <div class="pair">
+        <div class="card red atk"><div class="corner">8<span class="s">♥</span></div><div class="pip">♥</div><div class="corner bot">8<span class="s">♥</span></div></div>
+        <div class="threwby">PETROV_84</div>
+        <div class="beatit" style="top:165px">DEFEND ME</div>
+      </div>
+
+      <!-- Multi-attack pile-on: 4 cards stacked, no transparency, fanned -->
+      <div class="pair stacked" style="width:130px">
+        <div class="card black stk"><div class="corner">6<span class="s">♣</span></div><div class="pip">♣</div><div class="corner bot">6<span class="s">♣</span></div></div>
+        <div class="card red stk"><div class="corner">6<span class="s">♥</span></div><div class="pip">♥</div><div class="corner bot">6<span class="s">♥</span></div></div>
+        <div class="card red stk"><div class="corner">6<span class="s">♦</span></div><div class="pip">♦</div><div class="corner bot">6<span class="s">♦</span></div></div>
+        <div class="card black stk"><div class="corner">6<span class="s">♠</span></div><div class="pip">♠</div><div class="corner bot">6<span class="s">♠</span></div></div>
+        <div class="threwby" style="top:148px">×4 ATTACKERS</div>
+        <div class="beatit" style="top:165px">DEFEND ALL</div>
+      </div>
+    </div>
+
+    <!-- My hand — showing invalid greyed cards + sparkles on trumps -->
+    <div class="myhand">
+      <!-- 6♠ — invalid (can't beat 8♥, no trump, no rank match) -->
+      <div class="card black invalid"><div class="corner">6<span class="s">♠</span></div><div class="pip">♠</div><div class="corner bot">6<span class="s">♠</span></div></div>
+      <div class="card red invalid"><div class="corner">8<span class="s">♥</span></div><div class="pip">♥</div><div class="corner bot">8<span class="s">♥</span></div></div>
+      <!-- J♦ trump — selected, sparkly -->
+      <div class="card red sel">
+        <div class="corner">J<span class="s">♦</span></div><div class="pip">♦</div><div class="corner bot">J<span class="s">♦</span></div>
+        <span class="sparkle">✦</span><span class="sparkle">✧</span><span class="sparkle">✦</span>
+      </div>
+      <div class="card black invalid"><div class="corner">Q<span class="s">♣</span></div><div class="pip">♣</div><div class="corner bot">Q<span class="s">♣</span></div></div>
+      <div class="card red invalid"><div class="corner">K<span class="s">♥</span></div><div class="pip">♥</div><div class="corner bot">K<span class="s">♥</span></div></div>
+      <!-- A♦ trump — sparkly, valid -->
+      <div class="card red">
+        <div class="corner">A<span class="s">♦</span></div><div class="pip">♦</div><div class="corner bot">A<span class="s">♦</span></div>
+        <span class="sparkle">✦</span><span class="sparkle">✧</span><span class="sparkle">✦</span>
+      </div>
+    </div>
+
+    <div class="emote-btn">☻<div class="lbl">[E] EMOTE</div></div>
+
+    <div class="actbar">
+      <button class="btn btn-primary">PLAY J<span style="color:#fafaf2">♦</span> <span class="kbd">↵</span></button>
+      <button class="btn btn-warn">THROW IN <span class="kbd">T</span></button>
+      <button class="btn btn-sec">END ATTACK <span class="kbd">E</span></button>
+      <button class="btn btn-ghost">TAKE <span class="kbd">↹</span></button>
+    </div>
+
+    <div class="chatlog">
+      <span class="l"><span class="sys">— round 7 —</span></span>
+      <span class="l"><span class="a">PETROV_84</span> attacks 7♣</span>
+      <span class="l"><span class="d">IVANOV_QQ</span> beats with 9♣</span>
+      <span class="l"><span class="a">PETROV_84</span> throws 10♥ → beat J♥</span>
+      <span class="l"><span class="a">PETROV_84</span> throws 8♥</span>
+      <span class="l"><span class="a">KOLYA77</span> piles 6♥</span>
+      <span class="l"><span class="d">IVANOV_QQ</span> emoted ¬‿¬</span>
+    </div>
+
+    <div class="hints">
+      <span class="k"><span class="kbd">←→</span>SELECT</span>
+      <span class="k"><span class="kbd">↵</span>PLAY</span>
+      <span class="k"><span class="kbd">T</span>THROW IN</span>
+      <span class="k"><span class="kbd">E</span>END</span>
+      <span class="k"><span class="kbd">↹</span>TAKE</span>
+      <span class="k"><span class="kbd">E</span>EMOTE</span>
+      <span class="k"><span class="kbd">/</span>CHAT</span>
+      <span style="flex:1"></span>
+      <span style="color:#4caf50">● 38 MS</span>
+    </div>
+
+  </div>
+</div>
+
+<script>
+function fit(){const h=document.getElementById('host'),s=document.getElementById('stage');s.style.transform=`scale(${Math.min(h.clientWidth/1280,h.clientHeight/720,1)})`;}
+addEventListener('resize',fit);fit();
+</script>
+</body>
+</html>

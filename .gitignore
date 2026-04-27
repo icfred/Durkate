@@ -38,3 +38,6 @@ service-account*.json
 Thumbs.db
 .vscode/
 .idea/
+
+# Asset bundles (extracted into the repo, kept out of git)
+*.zip
