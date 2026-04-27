@@ -24,6 +24,7 @@ import { Discard } from './pixi/Discard';
 import { useGameInput } from './hooks/useGameInput';
 import { computeHints, reasonCardIllegal, targetStateFor } from './game/hints';
 import { HudPrompt } from './ui/HudPrompt';
+import { EndScreen } from './ui/EndScreen';
 
 const PLAYER_IDS = ['human', 'bot'] as const;
 const LOCAL_PLAYER_ID = 'human';
@@ -169,6 +170,15 @@ export function App() {
             />
           </Application>
           <HudPrompt text={promptText} tone={promptTone} />
+          <EndScreen
+            outcome={game.outcome}
+            localPlayerId={LOCAL_PLAYER_ID}
+            onPlayAgain={() => {
+              const next = Math.floor(Math.random() * 1_000_000);
+              setSeed(next);
+              game.reset(next);
+            }}
+          />
         </div>
 
         <footer style={{ marginTop: 12, fontSize: 12, color: '#666' }}>
