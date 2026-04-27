@@ -1,0 +1,35 @@
+# Design docs (kept local, not in the public repo)
+PRD.md
+notes/
+private/
+ideas/
+*.private.md
+
+# Tooling / AI
+.claude/
+.aider*
+.cursor/
+
+# Node / TS
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+*.tsbuildinfo
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Cloudflare / Firebase local
+.wrangler/
+.firebase/
+firebase-debug.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
