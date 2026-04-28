@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Container, type Graphics } from 'pixi.js';
 import gsap from 'gsap';
 import type { Card as CardData, Suit } from '@durak/shared';
@@ -57,6 +57,11 @@ interface CardProps {
    *  then GSAP-tweens to its target position over `duration` seconds. Used
    *  for "draw from talon" type entry animations. */
   readonly entryFrom?: { readonly dx: number; readonly dy: number; readonly delay?: number };
+  /** When set (and `card` is also set), the card mounts face-down using this
+   *  `cb_*` sprite, then flips around its vertical axis to reveal the
+   *  face-up card. Used to showcase each player's card-back as cards land
+   *  on the table. */
+  readonly flipFromBack?: string;
   readonly onClick?: () => void;
   readonly onPointerEnter?: () => void;
   readonly onPointerLeave?: () => void;
@@ -76,11 +81,13 @@ export function Card({
   backSpriteId,
   frontSpriteId,
   entryFrom,
+  flipFromBack,
   onClick,
   onPointerEnter,
   onPointerLeave,
 }: CardProps) {
   const entryRef = useRef<Container>(null);
+  const [flipShowFace, setFlipShowFace] = useState(!flipFromBack);
   useEffect(() => {
     const t = entryRef.current;
     if (!t || !entryFrom) return;
@@ -102,11 +109,41 @@ export function Card({
     // Run once on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => {
+    const t = entryRef.current;
+    if (!t || !flipFromBack) return;
+    // Flip on the y-axis: scale.x 1 → 0 (back hides), then 0 → 1 (face appears).
+    // The face/back swap happens at the midpoint via setFlipShowFace.
+    const tl = gsap.timeline();
+    tl.fromTo(
+      t.scale,
+      { x: 1 },
+      { x: 0, duration: 0.18, ease: 'power2.in' },
+    ).fromTo(
+      t.scale,
+      { x: 0 },
+      { x: 1, duration: 0.22, ease: 'power2.out' },
+    );
+    const swap = setTimeout(() => {
+      setFlipShowFace(true);
+    }, 180);
+    return () => {
+      tl.kill();
+      clearTimeout(swap);
+    };
+    // Run once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // During the back-half of the flip, treat the card as face-down using the
+  // owner's card-back sprite. After flipShowFace flips true the normal
+  // face-up render takes over.
+  const renderCard = flipShowFace ? card : undefined;
+  const renderBackSpriteId = flipShowFace ? backSpriteId : flipFromBack ?? backSpriteId;
   const backTexture = useTexture(
-    !card && backSpriteId ? `/sprites/${backSpriteId}.png` : undefined,
+    !renderCard && renderBackSpriteId ? `/sprites/${renderBackSpriteId}.png` : undefined,
   );
   const frontTexture = useTexture(
-    card && frontSpriteId ? `/sprites/${frontSpriteId}.png` : undefined,
+    renderCard && frontSpriteId ? `/sprites/${frontSpriteId}.png` : undefined,
   );
   const lift = selected ? 20 : hover ? 10 : 0;
   const outline = outlineOverride ?? theme.color.cardOutlineDefault;
@@ -134,7 +171,7 @@ export function Card({
         ).fill(theme.color.trumpHighlight);
       }
 
-      if (card) {
+      if (renderCard) {
         if (frontTexture) {
           // Sprite renders on top; just lay the ink border + beaten tint
           // overlay (drawn later via opacity).
@@ -176,11 +213,11 @@ export function Card({
         ).stroke({ color: theme.color.trumpHighlight, width: TRUMP_RING_WIDTH });
       }
     },
-    [card, outline, outlineWidth, trump, beaten, backTexture, frontTexture],
+    [renderCard, outline, outlineWidth, trump, beaten, backTexture, frontTexture],
   );
 
   const interactive = Boolean(onClick ?? onPointerEnter ?? onPointerLeave);
-  const suitColor = card ? SUIT_COLOR[card.suit] : theme.color.cardBackPattern;
+  const suitColor = renderCard ? SUIT_COLOR[renderCard.suit] : theme.color.cardBackPattern;
   const rankStyle = {
     fontSize: RANK_FONT,
     fill: suitColor,
@@ -207,7 +244,7 @@ export function Card({
     >
       <pixiContainer ref={entryRef}>
       <pixiGraphics draw={draw} />
-      {!card && backTexture && (
+      {!renderCard && backTexture && (
         <pixiSprite
           texture={backTexture}
           width={CARD_WIDTH}
@@ -216,7 +253,7 @@ export function Card({
           y={0}
         />
       )}
-      {card && frontTexture && (
+      {renderCard && frontTexture && (
         <pixiSprite
           texture={frontTexture}
           width={CARD_WIDTH}
@@ -226,24 +263,24 @@ export function Card({
           alpha={beaten ? 0.55 : 1}
         />
       )}
-      {card ? (
+      {renderCard ? (
         <>
           {/* Top-left corner: rank above, suit below. */}
           <pixiText
-            text={card.rank}
+            text={renderCard.rank}
             x={CORNER_PAD_X}
             y={CORNER_PAD_Y}
             style={rankStyle}
           />
           <pixiText
-            text={SUIT_GLYPH[card.suit]}
+            text={SUIT_GLYPH[renderCard.suit]}
             x={CORNER_PAD_X}
             y={CORNER_PAD_Y + RANK_SUIT_GAP}
             style={suitSmallStyle}
           />
           {/* Center pip. */}
           <pixiText
-            text={SUIT_GLYPH[card.suit]}
+            text={SUIT_GLYPH[renderCard.suit]}
             x={CARD_WIDTH / 2}
             y={CARD_HEIGHT / 2 + 2}
             anchor={0.5}
@@ -251,7 +288,7 @@ export function Card({
           />
           {/* Bottom-right corner: rank+suit, rotated 180° around the corner anchor. */}
           <pixiText
-            text={card.rank}
+            text={renderCard.rank}
             x={CARD_WIDTH - CORNER_PAD_X}
             y={CARD_HEIGHT - CORNER_PAD_Y}
             rotation={Math.PI}
@@ -259,7 +296,7 @@ export function Card({
             style={rankStyle}
           />
           <pixiText
-            text={SUIT_GLYPH[card.suit]}
+            text={SUIT_GLYPH[renderCard.suit]}
             x={CARD_WIDTH - CORNER_PAD_X}
             y={CARD_HEIGHT - CORNER_PAD_Y - RANK_SUIT_GAP}
             rotation={Math.PI}

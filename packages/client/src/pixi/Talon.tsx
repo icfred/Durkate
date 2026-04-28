@@ -11,7 +11,10 @@ interface TalonProps {
   readonly trumpCard: CardData;
   readonly x: number;
   readonly y: number;
-  readonly backSpriteId?: string;
+  /** One sprite id per visible stack layer; cycled if there are more layers
+   *  than ids. Lets the talon show a mix of both players' card backs since
+   *  the deck visually represents cards everyone will draw. */
+  readonly backSpriteIds?: readonly string[];
   /** cf_* sprite for the trump card's face texture (viewer-perspective). */
   readonly frontSpriteId?: string;
 }
@@ -21,7 +24,7 @@ const STACK_DEPTH = 4;
 // Negative = trump tucked behind right edge of deck.
 const TRUMP_OVERLAP = 14;
 
-export function Talon({ count, trumpCard, x, y, backSpriteId, frontSpriteId }: TalonProps) {
+export function Talon({ count, trumpCard, x, y, backSpriteIds, frontSpriteId }: TalonProps) {
   const trumpRef = useRef<Container>(null);
   useGsapPulse(trumpRef, {
     minAlpha: 0.85,
@@ -53,15 +56,21 @@ export function Talon({ count, trumpCard, x, y, backSpriteId, frontSpriteId }: T
           <Card card={trumpCard} x={0} y={0} trump {...(frontSpriteId && { frontSpriteId })} />
         </pixiContainer>
       )}
-      {Array.from({ length: stackHeight }).map((_, i) => (
-        <Card
-          key={i}
-          card={undefined}
-          x={i * STACK_OFFSET}
-          y={i * STACK_OFFSET}
-          {...(backSpriteId && { backSpriteId })}
-        />
-      ))}
+      {Array.from({ length: stackHeight }).map((_, i) => {
+        const layerBack =
+          backSpriteIds && backSpriteIds.length > 0
+            ? backSpriteIds[i % backSpriteIds.length]
+            : undefined;
+        return (
+          <Card
+            key={i}
+            card={undefined}
+            x={i * STACK_OFFSET}
+            y={i * STACK_OFFSET}
+            {...(layerBack && { backSpriteId: layerBack })}
+          />
+        );
+      })}
       {count > 0 && (
         <pixiContainer x={-6} y={CARD_HEIGHT + 16}>
           <pixiGraphics draw={drawLabel} />

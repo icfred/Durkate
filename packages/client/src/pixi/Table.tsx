@@ -1,11 +1,10 @@
 import { useEffect, useRef } from 'react';
 import type { Container } from 'pixi.js';
 import gsap from 'gsap';
-import { CARD_WIDTH, Card as CardSprite } from './Card';
+import { CARD_HEIGHT, CARD_WIDTH, Card as CardSprite } from './Card';
 import { fanPositions } from '../game/layout';
 import type { Suit, TableSlot } from '@durak/shared';
 import { theme } from '../theme';
-import { useGsapEntry } from '../hooks/useGsap';
 
 interface TableProps {
   readonly slots: readonly TableSlot[];
@@ -21,14 +20,20 @@ interface TableProps {
   /** cf_* sprite for the round defender's card-face texture. Applied to
    *  every defense card on the table. */
   readonly defenderFrontSpriteId?: string;
+  /** cb_* sprite for the attacker's card-back. Used as the face-down sprite
+   *  during the flip-on-mount reveal animation. */
+  readonly attackerBackSpriteId?: string;
+  /** cb_* sprite for the defender's card-back. Used as the face-down sprite
+   *  during the flip-on-mount reveal animation. */
+  readonly defenderBackSpriteId?: string;
   /** When set, renders these captured slots inside an animated wrapper that
-   *  tweens to (dx, dy) with alpha→0 over the resolution window. Used so the
-   *  player sees the table cards fly to the bita / picked-up direction
-   *  instead of just snapping empty. */
+   *  tweens toward (targetX, targetY) in stage coords, with alpha→0 over the
+   *  resolution window. Used so the player sees the table cards fly to the
+   *  bita / picked-up direction instead of just snapping empty. */
   readonly flight?: {
     readonly slots: readonly TableSlot[];
-    readonly dx: number;
-    readonly dy: number;
+    readonly targetX: number;
+    readonly targetY: number;
     readonly key: number;
   } | null;
 }
@@ -41,6 +46,12 @@ interface SlotProps {
   readonly overrideColor?: number;
   readonly attackerFrontSpriteId?: string;
   readonly defenderFrontSpriteId?: string;
+  readonly attackerBackSpriteId?: string;
+  readonly defenderBackSpriteId?: string;
+  /** When false, skip the per-card flip-from-back reveal — used while the
+   *  slot is being rendered inside the flight wrapper for a take/bita
+   *  animation, so the cards don't re-flip while flying. */
+  readonly flipOnMount?: boolean;
 }
 
 function TableSlotView({
@@ -51,17 +62,12 @@ function TableSlotView({
   overrideColor,
   attackerFrontSpriteId,
   defenderFrontSpriteId,
+  attackerBackSpriteId,
+  defenderBackSpriteId,
+  flipOnMount = true,
 }: SlotProps) {
-  const ref = useRef<Container>(null);
-  useGsapEntry(ref, {
-    fromScale: 1.6,
-    toScale: 1,
-    duration: 0.18,
-    ease: 'power3.out',
-  });
-
   return (
-    <pixiContainer ref={ref} x={x} y={0}>
+    <pixiContainer x={x} y={0}>
       <CardSprite
         card={slot.attack}
         x={0}
@@ -70,6 +76,7 @@ function TableSlotView({
         trump={slot.attack.suit === trump}
         beaten={Boolean(slot.defense)}
         {...(attackerFrontSpriteId && { frontSpriteId: attackerFrontSpriteId })}
+        {...(flipOnMount && attackerBackSpriteId && { flipFromBack: attackerBackSpriteId })}
         {...(overrideColor !== undefined && { outlineOverride: overrideColor })}
       />
       {slot.defense && (
@@ -79,6 +86,7 @@ function TableSlotView({
           y={theme.layout.defenseOffsetY}
           trump={slot.defense.suit === trump}
           {...(defenderFrontSpriteId && { frontSpriteId: defenderFrontSpriteId })}
+          {...(flipOnMount && defenderBackSpriteId && { flipFromBack: defenderBackSpriteId })}
         />
       )}
     </pixiContainer>
@@ -95,8 +103,21 @@ export function Table({
   focusedTargetState,
   attackerFrontSpriteId,
   defenderFrontSpriteId,
+  attackerBackSpriteId,
+  defenderBackSpriteId,
   flight,
 }: TableProps) {
+  const visibleSlots = flight ? flight.slots : slots;
+  const slotWidth = CARD_WIDTH + theme.layout.tableSlotGap;
+  const totalWidth = Math.min(areaWidth, visibleSlots.length * slotWidth);
+  const positions = fanPositions(visibleSlots.length, totalWidth);
+
+  // Convert the absolute target to a local offset for the flight wrapper.
+  // The card pile's visual center lives at (x + totalWidth/2, y + CARD_HEIGHT/2)
+  // in stage coords; tweening the wrapper by (dx, dy) shifts that center
+  // toward the target.
+  const flightDx = flight ? flight.targetX - x - totalWidth / 2 : 0;
+  const flightDy = flight ? flight.targetY - y - CARD_HEIGHT / 2 : 0;
   const flightRef = useRef<Container>(null);
   useEffect(() => {
     const t = flightRef.current;
@@ -106,8 +127,8 @@ export function Table({
     t.y = 0;
     t.alpha = 1;
     const tween = gsap.to(t, {
-      x: flight.dx,
-      y: flight.dy,
+      x: flightDx,
+      y: flightDy,
       alpha: 0,
       duration: 0.5,
       ease: 'power2.in',
@@ -115,12 +136,9 @@ export function Table({
     return () => {
       tween.kill();
     };
+    // Tween once per round event; layout offsets are read at run time.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flight?.key]);
-
-  const visibleSlots = flight ? flight.slots : slots;
-  const slotWidth = CARD_WIDTH + theme.layout.tableSlotGap;
-  const totalWidth = Math.min(areaWidth, visibleSlots.length * slotWidth);
-  const positions = fanPositions(visibleSlots.length, totalWidth);
 
   const content = visibleSlots.map((slot, i) => {
     const pos = positions[i];
@@ -139,8 +157,11 @@ export function Table({
         trump={trump}
         x={pos.x}
         focused={focused}
+        flipOnMount={!flight}
         {...(attackerFrontSpriteId && { attackerFrontSpriteId })}
         {...(defenderFrontSpriteId && { defenderFrontSpriteId })}
+        {...(attackerBackSpriteId && { attackerBackSpriteId })}
+        {...(defenderBackSpriteId && { defenderBackSpriteId })}
         {...(overrideColor !== undefined && { overrideColor })}
       />
     );

@@ -24,6 +24,7 @@ import { AvatarSparkles } from '../ui/AvatarEffects';
 import { useUserProfile } from '../auth/useUserProfile';
 import { findCosmetic, cosmeticsByCategory } from '@durak/shared';
 import { useMemo } from 'react';
+import { theme } from '../theme';
 
 const SORT_LABEL = {
   rank: 'sorted by rank',
@@ -51,23 +52,30 @@ interface BotCosmetics {
  * roll because the seed mixes in `Math.random()` at game-start (passed in
  * as `pid` augmented with a per-match nonce in GameTable). Rolls 60/30/10
  * common/rare/epic for variety so the user sees the sparkle effect
- * occasionally.
+ * occasionally. Filters the bot's cardBack and cardFace pool to exclude the
+ * local player's choices so the cosmetics actually read as different in
+ * play.
  */
-const randomBotCosmetics = (pid: string): BotCosmetics => {
+interface BotCosmeticsInput {
+  readonly localCardBack?: string;
+  readonly localCardFace?: string;
+}
+
+const randomBotCosmetics = (pid: string, input: BotCosmeticsInput = {}): BotCosmetics => {
   const seed = hashId(pid);
   const r = (seed % 100) / 100;
   const targetRarity: 'common' | 'rare' | 'epic' =
     r < 0.6 ? 'common' : r < 0.9 ? 'rare' : 'epic';
   const avatars = cosmeticsByCategory('avatar').filter((c) => c.rarity === targetRarity);
   const av = avatars[Math.floor((seed >> 8) % avatars.length)] ?? avatars[0]!;
-  // Card backs and fronts roll independently across the full pool — no
-  // rarity gate, every bot gets a varied deck.
-  const cardBacks = cosmeticsByCategory('cardBack');
-  const cb =
-    cardBacks[Math.floor(((seed >> 4) >>> 0) % cardBacks.length)] ?? cardBacks[0]!;
-  const cardFaces = cosmeticsByCategory('cardFace');
-  const cf =
-    cardFaces[Math.floor(((seed >> 12) >>> 0) % cardFaces.length)] ?? cardFaces[0]!;
+  const allBacks = cosmeticsByCategory('cardBack');
+  const cardBacks = allBacks.filter((c) => c.id !== input.localCardBack);
+  const cbPool = cardBacks.length > 0 ? cardBacks : allBacks;
+  const cb = cbPool[Math.floor(((seed >> 4) >>> 0) % cbPool.length)] ?? cbPool[0]!;
+  const allFaces = cosmeticsByCategory('cardFace');
+  const cardFaces = allFaces.filter((c) => c.id !== input.localCardFace);
+  const cfPool = cardFaces.length > 0 ? cardFaces : allFaces;
+  const cf = cfPool[Math.floor(((seed >> 12) >>> 0) % cfPool.length)] ?? cfPool[0]!;
   return {
     avatar: av.id,
     background: `bg_${targetRarity}`,
@@ -249,8 +257,13 @@ export function GameTable({
   // match while staying stable within a match.
   const botCosmetics = useMemo(
     () =>
-      opponent ? randomBotCosmetics(`${opponent.id}-${state.seed.toString()}`) : null,
-    [opponent, state.seed],
+      opponent
+        ? randomBotCosmetics(`${opponent.id}-${state.seed.toString()}`, {
+            ...(equippedCardBack && { localCardBack: equippedCardBack }),
+            ...(equippedCardFace && { localCardFace: equippedCardFace }),
+          })
+        : null,
+    [opponent, state.seed, equippedCardBack, equippedCardFace],
   );
 
   // Per-owner card cosmetic lookup. Local player's cards use profile
@@ -269,6 +282,8 @@ export function GameTable({
 
   const attackerFront = cardFaceFor(state.attackerId);
   const defenderFront = cardFaceFor(state.defenderId);
+  const attackerBack = cardBackFor(state.attackerId);
+  const defenderBack = cardBackFor(state.defenderId);
   const opponentBack = opponent ? cardBackFor(opponent.id) : localCardBack;
 
   // Snapshot the table cards visible just before a resolution starts so we
@@ -278,25 +293,44 @@ export function GameTable({
   if (!isResolving) prevTableRef.current = view.table;
   const flightSlots = prevTableRef.current;
 
+  // Stage-coord targets for the flight overlay. Bita → discard pile;
+  // local-take → local hand; opponent-take → that opponent's banner avatar.
+  // The avatar position math assumes the 1v1 banner-strip layout (two 240×72
+  // banners centered with a 16px gap). For 6P FFA we'll need a per-opponent
+  // avatar position map; revisit then.
+  const bannerAvatarStage = (slot: 'local' | 'opponent'): { x: number; y: number } => {
+    const BANNER_W = 240;
+    const BANNER_GAP = 16;
+    const stripContent = BANNER_W * 2 + BANNER_GAP;
+    const stripLeft = (STAGE_WIDTH - stripContent) / 2;
+    const left = slot === 'local' ? stripLeft : stripLeft + BANNER_W + BANNER_GAP;
+    // Avatar frame is 72×72 anchored at the start of the banner; bannerStrip
+    // sits at top:12 in the stage div.
+    return { x: left + 36, y: 12 + 36 };
+  };
+
   const flight =
     isResolving && roundEvent && flightSlots.length > 0
       ? roundEvent.type === 'bita'
         ? {
             slots: flightSlots,
-            dx: layout.discard.x - layout.table.x,
-            dy: layout.discard.y - layout.table.y,
+            targetX: layout.discard.x + theme.card.width / 2,
+            targetY: layout.discard.y + theme.card.height / 2,
             key: roundEvent.key,
           }
         : {
-            // take: cards go to the defender's hand. Local defender → fly to
-            // the local hand area; opponent defender → fly up off-screen
-            // toward the opponent banner.
             slots: flightSlots,
-            dx: 0,
-            dy:
-              state.defenderId === localPlayerId
-                ? layout.hand.y - layout.table.y
-                : -(layout.table.y + 60),
+            ...(state.defenderId === localPlayerId
+              ? {
+                  // Local take keeps the existing animation: cards drop to
+                  // the hand area.
+                  targetX: layout.hand.x + layout.hand.areaWidth / 2,
+                  targetY: layout.hand.y + theme.card.height / 2,
+                }
+              : (() => {
+                  const av = bannerAvatarStage('opponent');
+                  return { targetX: av.x, targetY: av.y };
+                })()),
             key: roundEvent.key,
           }
       : null;
@@ -357,7 +391,7 @@ export function GameTable({
           trumpCard={view.trumpCard}
           x={layout.talon.x}
           y={layout.talon.y}
-          backSpriteId={localCardBack}
+          backSpriteIds={[localCardBack, botCardBack]}
           frontSpriteId={localCardFace}
         />
         <Discard
@@ -375,6 +409,8 @@ export function GameTable({
           trump={view.trump}
           attackerFrontSpriteId={attackerFront}
           defenderFrontSpriteId={defenderFront}
+          attackerBackSpriteId={attackerBack}
+          defenderBackSpriteId={defenderBack}
           {...(isMyDefense && !isResolving && { focusedAttackIndex: input.focusedAttackIndex })}
           {...(focusedTargetState && { focusedTargetState })}
           {...(flight && { flight })}
