@@ -31,7 +31,7 @@ export function SettingsMenu({ onBack }: SettingsMenuProps) {
   };
 
   return (
-    <div style={pageStyle}>
+    <div style={pageStyle} className="menu-screen">
       <header style={topBarStyle}>
         <Button kind="ghost" onClick={onBack}>
           ← back

@@ -4,12 +4,15 @@ import { RankBadge } from '../ui/RankBadge';
 import { MenuTile } from '../ui/ds';
 import { useKeyboardNav } from '../ui/useKeyboardNav';
 
+export type HubKey = 'quickplay' | 'offline' | 'online' | 'cosmetics' | 'settings';
+
 interface MenuScreenProps {
   readonly onQuickplay: () => void;
   readonly onOffline: () => void;
   readonly onOnline: () => void;
   readonly onCosmetics: () => void;
   readonly onSettings: () => void;
+  readonly initialFocus?: HubKey;
 }
 
 export function MenuScreen({
@@ -18,13 +21,14 @@ export function MenuScreen({
   onOnline,
   onCosmetics,
   onSettings,
+  initialFocus = 'quickplay',
 }: MenuScreenProps) {
   const { profile } = useUserProfile();
 
   useKeyboardNav();
 
   return (
-    <div style={pageStyle}>
+    <div style={pageStyle} className="menu-screen">
       <header style={topBarStyle}>
         <span style={brandStyle}>DURAK</span>
         <span style={topBarSpacer} />
@@ -48,7 +52,7 @@ export function MenuScreen({
             title="Quickplay"
             subtitle="jump straight into a bot match"
             onClick={onQuickplay}
-            autoFocus
+            autoFocus={initialFocus === 'quickplay'}
           />
           <MenuTile
             tone="paper"
@@ -56,6 +60,7 @@ export function MenuScreen({
             title="Offline"
             subtitle="practice against bots, pick difficulty"
             onClick={onOffline}
+            autoFocus={initialFocus === 'offline'}
           />
           <MenuTile
             tone="teal"
@@ -63,6 +68,7 @@ export function MenuScreen({
             title="Online"
             subtitle="host or join a networked match"
             onClick={onOnline}
+            autoFocus={initialFocus === 'online'}
           />
           <MenuTile
             tone="ochre"
@@ -70,6 +76,7 @@ export function MenuScreen({
             title="Cosmetics"
             subtitle="wardrobe and supply crates"
             onClick={onCosmetics}
+            autoFocus={initialFocus === 'cosmetics'}
           />
           <MenuTile
             tone="bureau"
@@ -77,11 +84,10 @@ export function MenuScreen({
             title="Settings"
             subtitle="profile, sign out, preferences"
             onClick={onSettings}
+            autoFocus={initialFocus === 'settings'}
           />
         </div>
-        <div style={footerHintStyle}>
-          ↑↓ navigate · enter select · esc back
-        </div>
+        <div style={footerHintStyle}>↑↓ navigate · enter select · esc back</div>
       </main>
     </div>
   );
@@ -157,7 +163,7 @@ const hubStyle: CSSProperties = {
   maxWidth: 720,
   display: 'flex',
   flexDirection: 'column',
-  gap: 12,
+  gap: 14,
 };
 
 const footerHintStyle: CSSProperties = {

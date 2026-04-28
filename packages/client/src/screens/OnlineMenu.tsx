@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { Button, Input, Panel } from '../ui/ds';
+import { Button, Input, MenuTile, Panel } from '../ui/ds';
 import { useKeyboardNav } from '../ui/useKeyboardNav';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -68,7 +68,7 @@ export function OnlineMenu({ onHost, onJoin, onBack }: OnlineMenuProps) {
   useKeyboardNav({ onBack });
 
   return (
-    <div style={pageStyle}>
+    <div style={pageStyle} className="menu-screen">
       <header style={topBarStyle}>
         <Button kind="ghost" onClick={onBack}>
           ← back
@@ -78,75 +78,75 @@ export function OnlineMenu({ onHost, onJoin, onBack }: OnlineMenuProps) {
       </header>
 
       <main style={mainStyle}>
-        <Panel title="Networked Match" style={sectionStyle}>
-          <div style={primaryActionStyle}>
-            <Button
-              kind="warning"
-              onClick={() => {
-                onHost(generateCode());
-              }}
-              fullWidth
-              autoFocus
-            >
-              host a match
-            </Button>
-          </div>
+        <div style={hubStyle}>
+          <MenuTile
+            tone="ochre"
+            badge="HOST"
+            title="Host a match"
+            subtitle="open a private lobby — share the code with a friend"
+            onClick={() => {
+              onHost(generateCode());
+            }}
+            autoFocus
+          />
 
-          <div style={joinRowStyle}>
-            <div style={{ flex: 1 }}>
-              <Input
-                variant="bureau"
-                size="code"
-                value={joinCode}
-                onChange={(e) => {
-                  setJoinCode(e.target.value.toUpperCase());
+          <Panel title="Join with code" style={panelStyle}>
+            <div style={joinRowStyle}>
+              <div style={{ flex: 1 }}>
+                <Input
+                  variant="bureau"
+                  size="code"
+                  value={joinCode}
+                  onChange={(e) => {
+                    setJoinCode(e.target.value.toUpperCase());
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && canJoin) onJoin(trimmedCode);
+                  }}
+                  placeholder="MATCH CODE"
+                  maxLength={6}
+                />
+              </div>
+              <Button
+                kind="primary"
+                onClick={() => {
+                  if (canJoin) onJoin(trimmedCode);
                 }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && canJoin) onJoin(trimmedCode);
-                }}
-                placeholder="MATCH CODE"
-                maxLength={6}
-              />
+                disabled={!canJoin}
+              >
+                join
+              </Button>
             </div>
-            <Button
-              kind="secondary"
-              onClick={() => {
-                if (canJoin) onJoin(trimmedCode);
-              }}
-              disabled={!canJoin}
-            >
-              join
-            </Button>
-          </div>
-        </Panel>
+          </Panel>
 
-        <Panel title="Open Lobbies" style={sectionStyle}>
-          <div style={lobbiesHeaderStyle}>
-            <span>{lobbyError ? 'server unreachable' : `${lobbies.length.toString()} open`}</span>
+          <div style={sectionHeaderStyle}>
+            <span style={sectionTitleStyle}>Open lobbies</span>
+            <span style={sectionMetaStyle}>
+              {lobbyError ? 'server unreachable' : `${lobbies.length.toString()} open`}
+            </span>
           </div>
           {lobbies.length === 0 ? (
             <div style={emptyStyle}>
               {lobbyError ? '— no connection —' : '— host one to get started —'}
             </div>
           ) : (
-            <ul style={lobbyListStyle}>
+            <div style={lobbyGridStyle}>
               {lobbies.map((l) => (
-                <li key={l.matchId}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onJoin(l.matchId);
-                    }}
-                    style={lobbyRowStyle}
-                  >
-                    <span style={lobbyCodeStyle}>{l.matchId}</span>
-                    <span style={lobbyAgeStyle}>{ageLabel(Date.now() - l.openedAt)}</span>
-                  </button>
-                </li>
+                <MenuTile
+                  key={l.matchId}
+                  tone="teal"
+                  badge="MP"
+                  title={l.matchId}
+                  subtitle={`open · ${ageLabel(Date.now() - l.openedAt)}`}
+                  onClick={() => {
+                    onJoin(l.matchId);
+                  }}
+                />
               ))}
-            </ul>
+            </div>
           )}
-        </Panel>
+        </div>
+        <div style={footerHintStyle}>↑↓ navigate · enter select · esc back</div>
       </main>
     </div>
   );
@@ -200,80 +200,69 @@ const mainStyle: CSSProperties = {
   flexDirection: 'column',
   alignItems: 'center',
   padding: '32px 24px 24px',
+  gap: 20,
+};
+
+const hubStyle: CSSProperties = {
+  width: '100%',
+  maxWidth: 720,
+  display: 'flex',
+  flexDirection: 'column',
   gap: 16,
 };
 
-const sectionStyle: CSSProperties = {
+const panelStyle: CSSProperties = {
   width: '100%',
-  maxWidth: 480,
-};
-
-const primaryActionStyle: CSSProperties = {
-  display: 'flex',
-  marginTop: 4,
 };
 
 const joinRowStyle: CSSProperties = {
   display: 'flex',
   gap: 8,
   alignItems: 'stretch',
-  marginTop: 12,
 };
 
-const lobbiesHeaderStyle: CSSProperties = {
+const sectionHeaderStyle: CSSProperties = {
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'baseline',
+  paddingTop: 4,
+};
+
+const sectionTitleStyle: CSSProperties = {
+  fontFamily: 'var(--font-display)',
+  fontWeight: 700,
+  fontSize: 14,
+  letterSpacing: 'var(--ls-stamp)',
+  textTransform: 'uppercase',
+  color: 'var(--fg2)',
+};
+
+const sectionMetaStyle: CSSProperties = {
   fontFamily: 'var(--font-mono)',
   fontSize: 10,
-  color: 'var(--fg3)',
   letterSpacing: 'var(--ls-mono)',
   textTransform: 'uppercase',
-  marginBottom: 8,
+  color: 'var(--fg3)',
 };
 
 const emptyStyle: CSSProperties = {
   color: 'var(--fg3)',
   fontFamily: 'var(--font-typewriter)',
   fontSize: 13,
-  padding: '8px 0',
+  padding: '12px 0',
   textAlign: 'center',
 };
 
-const lobbyListStyle: CSSProperties = {
-  listStyle: 'none',
-  padding: 0,
-  margin: 0,
+const lobbyGridStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
-  gap: 4,
+  gap: 10,
 };
 
-const lobbyRowStyle: CSSProperties = {
-  width: '100%',
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  background: 'var(--bureau-90)',
-  color: 'var(--fg1)',
-  border: '1px solid var(--bureau-60)',
-  borderRadius: 'var(--r-2)',
-  padding: '10px 14px',
-  cursor: 'pointer',
-  textAlign: 'left',
-  fontFamily: 'var(--font-typewriter)',
-  transition: 'background var(--d-fast), border-color var(--d-fast)',
-};
-
-const lobbyCodeStyle: CSSProperties = {
-  fontFamily: 'var(--font-mono)',
-  fontSize: 16,
-  letterSpacing: '0.4em',
-  color: 'var(--ochre-light)',
-  textTransform: 'uppercase',
-};
-
-const lobbyAgeStyle: CSSProperties = {
+const footerHintStyle: CSSProperties = {
   fontFamily: 'var(--font-mono)',
   fontSize: 10,
-  color: 'var(--fg3)',
   letterSpacing: 'var(--ls-mono)',
   textTransform: 'uppercase',
+  color: 'var(--fg3)',
 };

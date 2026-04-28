@@ -17,7 +17,7 @@ export function CosmeticsMenu({ onWardrobe, onLootbox, onBack }: CosmeticsMenuPr
   useKeyboardNav({ onBack });
 
   return (
-    <div style={pageStyle}>
+    <div style={pageStyle} className="menu-screen">
       <header style={topBarStyle}>
         <Button kind="ghost" onClick={onBack}>
           ← back

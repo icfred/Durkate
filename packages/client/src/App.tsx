@@ -5,7 +5,7 @@ import { AuthProvider } from './auth/AuthProvider';
 import { useGlobalMuteShortcut } from './audio/useGlobalMuteShortcut';
 import { useAuth } from './auth/useAuth';
 import { AuthFlow } from './screens/AuthFlow';
-import { MenuScreen } from './screens/MenuScreen';
+import { MenuScreen, type HubKey } from './screens/MenuScreen';
 import { OfflineMenu } from './screens/OfflineMenu';
 import { OnlineMenu } from './screens/OnlineMenu';
 import { CosmeticsMenu } from './screens/CosmeticsMenu';
@@ -33,9 +33,14 @@ function Routed() {
   const auth = useAuth();
   const earnings = useEarnings();
   const [route, setRoute] = useState<Route>({ type: 'menu' });
+  const [hubFocus, setHubFocus] = useState<HubKey>('quickplay');
   const dailyClaimedFor = useRef<string | null>(null);
   const goMenu = () => {
     setRoute({ type: 'menu' });
+  };
+  const enter = (key: HubKey, next: Route) => {
+    setHubFocus(key);
+    setRoute(next);
   };
 
   useEffect(() => {
@@ -65,20 +70,21 @@ function Routed() {
     case 'menu':
       return (
         <MenuScreen
+          initialFocus={hubFocus}
           onQuickplay={() => {
-            setRoute({ type: 'practice' });
+            enter('quickplay', { type: 'practice' });
           }}
           onOffline={() => {
-            setRoute({ type: 'offline' });
+            enter('offline', { type: 'offline' });
           }}
           onOnline={() => {
-            setRoute({ type: 'online' });
+            enter('online', { type: 'online' });
           }}
           onCosmetics={() => {
-            setRoute({ type: 'cosmetics' });
+            enter('cosmetics', { type: 'cosmetics' });
           }}
           onSettings={() => {
-            setRoute({ type: 'settings' });
+            enter('settings', { type: 'settings' });
           }}
         />
       );

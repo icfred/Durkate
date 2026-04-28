@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
-import { ALL_DIFFICULTIES } from '@durak/shared';
+import { ALL_DIFFICULTIES, type Difficulty } from '@durak/shared';
 import { useDifficulty } from '../game/useDifficulty';
-import { Button, Panel } from '../ui/ds';
+import { Button, MenuTile, type MenuTileTone } from '../ui/ds';
 import { useKeyboardNav } from '../ui/useKeyboardNav';
 
 interface OfflineMenuProps {
@@ -9,52 +9,73 @@ interface OfflineMenuProps {
   readonly onBack: () => void;
 }
 
+const META: Record<
+  Difficulty,
+  { tone: MenuTileTone; badge: string; title: string; subtitle: string }
+> = {
+  easy: {
+    tone: 'paper',
+    badge: 'I',
+    title: 'Easy Bot',
+    subtitle: 'casual — bot misses chains, no kozyr discipline',
+  },
+  medium: {
+    tone: 'ochre',
+    badge: 'II',
+    title: 'Medium Bot',
+    subtitle: 'standard — bot plays sound mid-game tactics',
+  },
+  hard: {
+    tone: 'red',
+    badge: 'III',
+    title: 'Hard Bot',
+    subtitle: 'punishing — bot tracks beats and saves trumps',
+  },
+};
+
 export function OfflineMenu({ onPractice, onBack }: OfflineMenuProps) {
   const [difficulty, setDifficulty] = useDifficulty();
 
   useKeyboardNav({ onBack });
 
+  const start = (d: Difficulty) => {
+    setDifficulty(d);
+    onPractice();
+  };
+
   return (
-    <div style={pageStyle}>
+    <div style={pageStyle} className="menu-screen">
       <header style={topBarStyle}>
         <Button kind="ghost" onClick={onBack}>
           ← back
         </Button>
-        <span style={titleStyle}>OFFLINE</span>
+        <span style={brandTitleStyle}>OFFLINE</span>
         <span style={topBarSpacer} />
       </header>
 
       <main style={mainStyle}>
-        <Panel title="Bot Difficulty" style={sectionStyle}>
-          <div style={difficultyRowStyle}>
-            {ALL_DIFFICULTIES.map((d) => {
-              const active = difficulty === d;
-              return (
-                <button
-                  key={d}
-                  type="button"
-                  autoFocus={active}
-                  onClick={() => {
-                    setDifficulty(d);
-                  }}
-                  style={{
-                    ...difficultyBtnStyle,
-                    background: active ? 'var(--bureau-60)' : 'var(--bureau-90)',
-                    color: active ? 'var(--fg1)' : 'var(--fg3)',
-                    borderColor: active ? 'var(--bureau-50)' : 'var(--bureau-70)',
-                  }}
-                >
-                  {d}
-                </button>
-              );
-            })}
-          </div>
-          <div style={primaryActionStyle}>
-            <Button kind="primary" onClick={onPractice} fullWidth>
-              practice · {difficulty} bot
-            </Button>
-          </div>
-        </Panel>
+        <div style={hubStyle}>
+          <div style={sectionTitleStyle}>Pick a difficulty — match starts immediately</div>
+          {ALL_DIFFICULTIES.map((d) => {
+            const m = META[d];
+            const isLast = difficulty === d;
+            return (
+              <MenuTile
+                key={d}
+                tone={m.tone}
+                badge={m.badge}
+                title={m.title}
+                subtitle={m.subtitle}
+                onClick={() => {
+                  start(d);
+                }}
+                autoFocus={isLast}
+                {...(isLast && { activeMark: 'Last played' })}
+              />
+            );
+          })}
+        </div>
+        <div style={footerHintStyle}>↑↓ navigate · enter start match · esc back</div>
       </main>
     </div>
   );
@@ -85,7 +106,7 @@ const topBarStyle: CSSProperties = {
   textTransform: 'uppercase',
 };
 
-const titleStyle: CSSProperties = {
+const brandTitleStyle: CSSProperties = {
   fontFamily: 'var(--font-display)',
   fontWeight: 700,
   fontSize: 18,
@@ -101,34 +122,30 @@ const mainStyle: CSSProperties = {
   flexDirection: 'column',
   alignItems: 'center',
   padding: '40px 24px 24px',
-  gap: 16,
+  gap: 20,
 };
 
-const sectionStyle: CSSProperties = {
+const hubStyle: CSSProperties = {
   width: '100%',
-  maxWidth: 480,
-};
-
-const difficultyRowStyle: CSSProperties = {
+  maxWidth: 720,
   display: 'flex',
-  gap: 4,
-  marginBottom: 12,
+  flexDirection: 'column',
+  gap: 14,
 };
 
-const difficultyBtnStyle: CSSProperties = {
-  flex: 1,
-  padding: '10px 12px',
-  border: '1px solid',
-  borderRadius: 'var(--r-2)',
-  cursor: 'pointer',
+const sectionTitleStyle: CSSProperties = {
   fontFamily: 'var(--font-mono)',
   fontSize: 11,
-  textTransform: 'uppercase',
   letterSpacing: 'var(--ls-mono)',
-  transition: 'background var(--d-fast), color var(--d-fast)',
+  textTransform: 'uppercase',
+  color: 'var(--fg3)',
+  paddingBottom: 4,
 };
 
-const primaryActionStyle: CSSProperties = {
-  display: 'flex',
-  marginTop: 4,
+const footerHintStyle: CSSProperties = {
+  fontFamily: 'var(--font-mono)',
+  fontSize: 10,
+  letterSpacing: 'var(--ls-mono)',
+  textTransform: 'uppercase',
+  color: 'var(--fg3)',
 };

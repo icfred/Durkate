@@ -1,0 +1,228 @@
+/* MenuTile — wide hub-menu row. Tone colours the badge; body stays paper. */
+.ds-menu-tile {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-height: 88px;
+  background: var(--paper-90);
+  color: var(--ink-90);
+  border: 1px solid var(--ink-100);
+  border-radius: 0;
+  box-shadow: var(--sh-paper);
+  cursor: pointer;
+  padding: 0;
+  text-align: left;
+  font-family: var(--font-typewriter);
+  transition:
+    transform var(--d-base) var(--ease-snap),
+    box-shadow var(--d-base) var(--ease-snap),
+    background var(--d-fast);
+  transform-origin: center left;
+}
+
+.ds-menu-tile:hover:not(:disabled) {
+  background: var(--paper-100);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--ink-100);
+}
+
+.ds-menu-tile:focus,
+.ds-menu-tile:focus-visible {
+  outline: none;
+}
+
+.ds-menu-tile:focus-visible {
+  background: var(--paper-100);
+  transform: scale(1.03);
+  box-shadow:
+    4px 4px 0 var(--ink-100),
+    0 0 0 2px var(--ochre);
+  z-index: 2;
+}
+
+.ds-menu-tile:active:not(:disabled) {
+  transform: scale(0.99);
+  box-shadow: 1px 1px 0 var(--ink-100);
+  transition-duration: var(--d-fast);
+}
+
+.ds-menu-tile:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  box-shadow: none;
+}
+
+/* Badge (left stamp) */
+.ds-menu-tile__badge {
+  flex: 0 0 auto;
+  width: 88px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 28px;
+  letter-spacing: var(--ls-stamp);
+  text-transform: uppercase;
+  border-right: 1px solid var(--ink-100);
+  transition:
+    background var(--d-fast),
+    font-size var(--d-base) var(--ease-snap);
+}
+
+.ds-menu-tile:focus-visible .ds-menu-tile__badge {
+  font-size: 32px;
+}
+
+.ds-menu-tile[data-tone='red'] .ds-menu-tile__badge {
+  background: var(--stamp-red);
+  color: var(--paper-100);
+}
+.ds-menu-tile[data-tone='red']:focus-visible .ds-menu-tile__badge,
+.ds-menu-tile[data-tone='red']:hover:not(:disabled) .ds-menu-tile__badge {
+  background: var(--stamp-red-light);
+}
+
+.ds-menu-tile[data-tone='ochre'] .ds-menu-tile__badge {
+  background: var(--ochre);
+  color: var(--ink-100);
+}
+.ds-menu-tile[data-tone='ochre']:focus-visible .ds-menu-tile__badge,
+.ds-menu-tile[data-tone='ochre']:hover:not(:disabled) .ds-menu-tile__badge {
+  background: var(--ochre-light);
+}
+
+.ds-menu-tile[data-tone='teal'] .ds-menu-tile__badge {
+  background: var(--teal);
+  color: var(--paper-100);
+}
+.ds-menu-tile[data-tone='teal']:focus-visible .ds-menu-tile__badge,
+.ds-menu-tile[data-tone='teal']:hover:not(:disabled) .ds-menu-tile__badge {
+  background: var(--teal-light);
+}
+
+.ds-menu-tile[data-tone='paper'] .ds-menu-tile__badge {
+  background: var(--paper-80);
+  color: var(--ink-100);
+}
+.ds-menu-tile[data-tone='paper']:focus-visible .ds-menu-tile__badge,
+.ds-menu-tile[data-tone='paper']:hover:not(:disabled) .ds-menu-tile__badge {
+  background: var(--paper-100);
+}
+
+.ds-menu-tile[data-tone='bureau'] .ds-menu-tile__badge {
+  background: var(--bureau-70);
+  color: var(--paper-90);
+}
+.ds-menu-tile[data-tone='bureau']:focus-visible .ds-menu-tile__badge,
+.ds-menu-tile[data-tone='bureau']:hover:not(:disabled) .ds-menu-tile__badge {
+  background: var(--bureau-50);
+}
+
+/* Text column */
+.ds-menu-tile__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 14px 20px;
+  min-width: 0;
+}
+
+.ds-menu-tile__title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 24px;
+  letter-spacing: var(--ls-display);
+  text-transform: uppercase;
+  color: var(--ink-100);
+  line-height: 1;
+  transition: letter-spacing var(--d-base) var(--ease-snap);
+}
+
+.ds-menu-tile:focus-visible .ds-menu-tile__title {
+  letter-spacing: 0.12em;
+}
+
+.ds-menu-tile__subtitle {
+  font-family: var(--font-typewriter);
+  font-size: 13px;
+  color: var(--ink-70);
+  line-height: var(--lh-body);
+}
+
+/* Chevron — fades + slides in on focus/hover */
+.ds-menu-tile__chevron {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 0;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 36px;
+  color: var(--stamp-red);
+  opacity: 0;
+  transform: translateX(8px);
+  transition:
+    width var(--d-base) var(--ease-snap),
+    opacity var(--d-base),
+    transform var(--d-base) var(--ease-snap);
+  user-select: none;
+}
+
+.ds-menu-tile:focus-visible .ds-menu-tile__chevron,
+.ds-menu-tile:hover:not(:disabled) .ds-menu-tile__chevron {
+  width: 48px;
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* Active mark — small ribbon for "currently selected" / "last played" */
+.ds-menu-tile__active-mark {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: var(--ls-mono);
+  color: var(--ochre-dark);
+  text-transform: uppercase;
+  background: var(--paper-100);
+  border: 1px solid var(--ochre);
+  padding: 1px 6px;
+  pointer-events: none;
+}
+
+/* Trailing slot (right-side metadata, e.g. cost) */
+.ds-menu-tile__trailing {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  padding-right: 18px;
+  color: var(--ink-70);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: var(--ls-mono);
+  text-transform: uppercase;
+}
+
+/* Screen-level fade-in for menu screens — applied via .menu-screen class. */
+@keyframes menu-screen-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.menu-screen {
+  animation: menu-screen-fade-in var(--d-base) var(--ease-snap);
+}
