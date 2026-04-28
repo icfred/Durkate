@@ -8,6 +8,7 @@ import {
 import { useUserProfile } from '../auth/useUserProfile';
 import { useInventory } from '../cosmetics/useInventory';
 import { Button } from '../ui/ds';
+import { useKeyboardNav } from '../ui/useKeyboardNav';
 
 interface CatalogueScreenProps {
   readonly onExit: () => void;
@@ -89,6 +90,8 @@ export function CatalogueScreen({ onExit }: CatalogueScreenProps) {
     void equipCosmetic(item.category, item.id);
   };
 
+  useKeyboardNav({ onBack: onExit });
+
   return (
     <div style={pageStyle}>
       <header style={topBarStyle}>
@@ -109,6 +112,7 @@ export function CatalogueScreen({ onExit }: CatalogueScreenProps) {
             <button
               key={cat}
               type="button"
+              autoFocus={cat === 'avatar'}
               onClick={() => {
                 setActiveTab(cat);
               }}

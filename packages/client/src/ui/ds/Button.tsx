@@ -12,6 +12,7 @@ interface ButtonProps {
   readonly type?: 'button' | 'submit';
   readonly style?: CSSProperties;
   readonly fullWidth?: boolean;
+  readonly autoFocus?: boolean;
 }
 
 export function Button({
@@ -23,6 +24,7 @@ export function Button({
   type = 'button',
   style,
   fullWidth,
+  autoFocus,
 }: ButtonProps) {
   const variantStyle = disabled ? disabledStyle : variants[kind];
   return (
@@ -30,6 +32,7 @@ export function Button({
       type={type}
       onClick={disabled ? undefined : onClick}
       disabled={disabled}
+      autoFocus={autoFocus}
       style={{
         ...base,
         ...variantStyle,

@@ -4,6 +4,7 @@ import { useUserProfile } from '../auth/useUserProfile';
 import { postLootboxPurchase, type LootboxPurchaseResponse } from '../economy/api';
 import { Button } from '../ui/ds';
 import { useEarnings } from '../ui/EarningsToast';
+import { useKeyboardNav } from '../ui/useKeyboardNav';
 
 interface LootboxScreenProps {
   readonly onExit: () => void;
@@ -38,6 +39,8 @@ export function LootboxScreen({ onExit }: LootboxScreenProps) {
       });
   }, [earnings]);
 
+  useKeyboardNav({ onBack: onExit });
+
   return (
     <div style={pageStyle}>
       <header style={topBarStyle}>
@@ -68,6 +71,7 @@ export function LootboxScreen({ onExit }: LootboxScreenProps) {
             kind="primary"
             onClick={purchase}
             disabled={busy || !canAfford}
+            autoFocus
           >
             {busy
               ? 'opening…'

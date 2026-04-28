@@ -10,6 +10,7 @@ import { generateRandomUsername, syntheticEmail, validateUsername } from '../aut
 import { lookupUsername } from '../auth/usernameLookup';
 import { createUserProfile } from '../auth/profileSetup';
 import { Button, Dossier, Input } from '../ui/ds';
+import { useKeyboardNav } from '../ui/useKeyboardNav';
 
 type Step =
   | { kind: 'enter' }
@@ -135,6 +136,17 @@ export function AuthFlow({ onCancel }: AuthFlowProps) {
       setBusy(false);
     }
   };
+
+  const onBack =
+    step.kind === 'enter'
+      ? onCancel
+      : step.kind === 'register'
+        ? () => {
+            setStep({ kind: 'choice', username: step.username });
+            setError(null);
+          }
+        : goEnter;
+  useKeyboardNav(onBack ? { onBack } : {});
 
   const submitForgot = async (email: string): Promise<void> => {
     setError(null);

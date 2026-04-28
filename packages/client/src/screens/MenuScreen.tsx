@@ -6,6 +6,7 @@ import { useDifficulty } from '../game/useDifficulty';
 import { getFirebaseAuth } from '../auth/firebase';
 import { RankBadge } from '../ui/RankBadge';
 import { Button, Input, Panel } from '../ui/ds';
+import { useKeyboardNav } from '../ui/useKeyboardNav';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const REFRESH_INTERVAL_MS = 3000;
@@ -81,6 +82,8 @@ export function MenuScreen({
 
   const trimmedCode = joinCode.trim().toUpperCase();
   const canJoin = trimmedCode.length >= 4;
+
+  useKeyboardNav();
 
   return (
     <div style={pageStyle}>
@@ -163,7 +166,7 @@ export function MenuScreen({
             })}
           </div>
           <div style={primaryActionStyle}>
-            <Button kind="primary" onClick={onPractice} fullWidth>
+            <Button kind="primary" onClick={onPractice} fullWidth autoFocus>
               practice · {difficulty} bot
             </Button>
           </div>
