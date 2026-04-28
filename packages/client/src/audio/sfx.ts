@@ -25,6 +25,7 @@ export type SfxId =
   | 'game-win'
   | 'game-lose'
   | 'lootbox-open'
+  | 'lootbox-tick'
   | 'lootbox-reveal-common'
   | 'lootbox-reveal-rare'
   | 'lootbox-reveal-epic'
@@ -33,12 +34,23 @@ export type SfxId =
 
 export interface SfxBus {
   readonly play: (id: SfxId) => void;
+  /**
+   * Schedule a voice at a sample-accurate offset (seconds) from "now".
+   * Use for tight rhythmic sequences (e.g. the lootbox roulette ticks)
+   * where setTimeout/RAF jitter is audible. Multiple `schedule` calls
+   * within the same frame are independent — pre-schedule the whole
+   * sequence in one synchronous burst.
+   */
+  readonly schedule: (id: SfxId, offsetSeconds: number) => void;
   readonly setMuted: (muted: boolean) => void;
   readonly setVolume: (volume: number) => void;
 }
 
 const noopBus: SfxBus = {
   play: () => {
+    /* no-op */
+  },
+  schedule: () => {
     /* no-op */
   },
   setMuted: () => {
@@ -57,6 +69,10 @@ export const setSfxBus = (bus: SfxBus): void => {
 
 export const playSfx = (id: SfxId): void => {
   activeBus.play(id);
+};
+
+export const scheduleSfx = (id: SfxId, offsetSeconds: number): void => {
+  activeBus.schedule(id, offsetSeconds);
 };
 
 export const setSfxMuted = (muted: boolean): void => {

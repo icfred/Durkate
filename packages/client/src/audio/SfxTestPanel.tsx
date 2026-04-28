@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { playSfx, setSfxMuted, setSfxVolume, type SfxId } from './sfx';
+import { scheduleLootboxRoulette } from './lootboxRoulette';
 
 /**
  * Standalone sound-test page. Mounted by `main.tsx` when the URL hash is
@@ -54,8 +55,14 @@ const GROUPS: readonly Group[] = [
   },
   {
     title: 'Lootbox',
-    note: 'Open whoosh, then a rarity-tiered reveal chime.',
-    ids: ['lootbox-open', 'lootbox-reveal-common', 'lootbox-reveal-rare', 'lootbox-reveal-epic'],
+    note: 'Open whoosh, decelerating roulette ticks, rarity reveal chime.',
+    ids: [
+      'lootbox-open',
+      'lootbox-tick',
+      'lootbox-reveal-common',
+      'lootbox-reveal-rare',
+      'lootbox-reveal-epic',
+    ],
   },
   {
     title: 'Economy',
@@ -68,10 +75,23 @@ export function SfxTestPanel() {
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(0.35);
   const [lastPlayed, setLastPlayed] = useState<SfxId | null>(null);
+  const [rouletteRunning, setRouletteRunning] = useState(false);
 
   const onPlay = (id: SfxId): void => {
     setLastPlayed(id);
     playSfx(id);
+  };
+
+  const onPlayRoulette = (rarity: 'common' | 'rare' | 'epic'): void => {
+    if (rouletteRunning) return;
+    setRouletteRunning(true);
+    const duration = 4.2;
+    scheduleLootboxRoulette(duration, 32, rarity);
+    setLastPlayed('lootbox-tick');
+    // Re-enable the demo button shortly after the reveal lands.
+    window.setTimeout(() => {
+      setRouletteRunning(false);
+    }, (duration + 0.6) * 1000);
   };
 
   const onToggleMute = (): void => {
@@ -129,6 +149,33 @@ export function SfxTestPanel() {
       </div>
 
       <main style={mainStyle}>
+        <section style={groupStyle}>
+          <h2 style={groupTitleStyle}>Lootbox roulette</h2>
+          <p style={groupNoteStyle}>
+            CS:GO-style decelerating tick sequence + rarity reveal at the end.
+            Pre-scheduled via <code>scheduleSfx</code> for sample-accurate
+            timing.
+          </p>
+          <div style={buttonRowStyle}>
+            {(['common', 'rare', 'epic'] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                disabled={rouletteRunning}
+                onClick={() => {
+                  onPlayRoulette(r);
+                }}
+                style={{
+                  ...voiceButtonStyle,
+                  opacity: rouletteRunning ? 0.4 : 1,
+                  cursor: rouletteRunning ? 'default' : 'pointer',
+                }}
+              >
+                roulette → {r}
+              </button>
+            ))}
+          </div>
+        </section>
         {GROUPS.map((group) => (
           <section key={group.title} style={groupStyle}>
             <h2 style={groupTitleStyle}>{group.title}</h2>

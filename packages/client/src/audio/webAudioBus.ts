@@ -13,6 +13,12 @@ interface BusState {
   ctx: AudioContext;
   master: GainNode;
   noiseBuffer: AudioBuffer;
+  /**
+   * Active scheduling offset (seconds, relative to ctx.currentTime). Set by
+   * `schedule()` around a voice call so all helpers schedule into the
+   * future at sample-accurate offsets. Reset to 0 between calls.
+   */
+  scheduleOffset: number;
 }
 
 let state: BusState | null = null;
@@ -35,7 +41,7 @@ const ensureState = (): BusState | null => {
   const noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
   const data = noiseBuffer.getChannelData(0);
   for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-  state = { ctx, master, noiseBuffer };
+  state = { ctx, master, noiseBuffer, scheduleOffset: 0 };
   return state;
 };
 
@@ -58,7 +64,7 @@ interface NoiseOpts {
 }
 
 const noiseBurst = (s: BusState, opts: NoiseOpts): void => {
-  const t0 = s.ctx.currentTime + (opts.startOffset ?? 0);
+  const t0 = s.ctx.currentTime + s.scheduleOffset + (opts.startOffset ?? 0);
   const src = s.ctx.createBufferSource();
   src.buffer = s.noiseBuffer;
   src.loop = true;
@@ -104,7 +110,7 @@ interface ToneOpts {
 }
 
 const tone = (s: BusState, opts: ToneOpts): void => {
-  const t0 = s.ctx.currentTime + (opts.startOffset ?? 0);
+  const t0 = s.ctx.currentTime + s.scheduleOffset + (opts.startOffset ?? 0);
   const osc = s.ctx.createOscillator();
   osc.type = opts.type ?? 'sine';
   osc.frequency.setValueAtTime(opts.freq, t0);
@@ -167,7 +173,7 @@ interface CrushedToneOpts {
  * envelope. Used by the round-end voices for that fuzzy retro arcade feel.
  */
 const crushedTone = (s: BusState, opts: CrushedToneOpts): void => {
-  const t0 = s.ctx.currentTime + (opts.startOffset ?? 0);
+  const t0 = s.ctx.currentTime + s.scheduleOffset + (opts.startOffset ?? 0);
   const detune = opts.detuneCents ?? 8;
   const bits = opts.bits ?? 4;
   const cutoff = opts.cutoff ?? 2400;
@@ -574,6 +580,29 @@ const voices: Record<SfxId, (s: BusState) => void> = {
       gain: 0.1,
     });
   },
+  // Roulette tick — mechanical typewriter clack used for the CS:GO-style
+  // case-opening sequence. Designed to sit at any density: very short
+  // (~28ms), sharp attack, mid-band burst with a low click body so dense
+  // bursts at the start of the deceleration don't smear.
+  'lootbox-tick': (s) => {
+    noiseBurst(s, {
+      duration: 0.028,
+      freq: jitter(1100, 90),
+      q: 5,
+      gain: 0.16,
+      highpass: 700,
+      attack: 0.001,
+    });
+    // Low click underneath for body and weight.
+    crushedTone(s, {
+      freq: jitter(170, 30),
+      duration: 0.04,
+      gain: 0.1,
+      bits: 2,
+      cutoff: 500,
+      detuneCents: 3,
+    });
+  },
   // Common reveal — soft single chime.
   'lootbox-reveal-common': (s) => {
     tone(s, { freq: 587, duration: 0.18, type: 'sine', gain: 0.16 });
@@ -633,6 +662,22 @@ export const webAudioBus: SfxBus = {
     resumeIfNeeded(s.ctx);
     const voice = voices[id];
     voice(s);
+  },
+  schedule: (id, offsetSeconds) => {
+    if (muted) return;
+    const s = ensureState();
+    if (!s) return;
+    resumeIfNeeded(s.ctx);
+    // Set a temporary scheduling offset so the voice's helpers schedule
+    // their Web Audio events at sample-accurate future times. Reset
+    // afterwards so subsequent regular `play` calls are unaffected.
+    const prev = s.scheduleOffset;
+    s.scheduleOffset = Math.max(0, offsetSeconds);
+    try {
+      voices[id](s);
+    } finally {
+      s.scheduleOffset = prev;
+    }
   },
   setMuted: (next) => {
     muted = next;
