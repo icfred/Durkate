@@ -1,7 +1,7 @@
 ---
 id: T0004
 milestone: M00
-status: backlog
+status: active
 created: 2026-04-28
 files:
   edit:
