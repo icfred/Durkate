@@ -9,6 +9,7 @@ import { useUserProfile } from '../auth/useUserProfile';
 import { useInventory } from '../cosmetics/useInventory';
 import { Button } from '../ui/ds';
 import { useKeyboardNav } from '../ui/useKeyboardNav';
+import './CatalogueScreen.css';
 
 interface CatalogueScreenProps {
   readonly onExit: () => void;
@@ -36,24 +37,6 @@ const RARITY_LABEL: Record<Rarity, string> = {
   epic: 'Epic',
 };
 
-const RARITY_TONE: Record<Rarity, { fg: string; border: string; bg: string }> = {
-  common: {
-    fg: 'var(--ink-70)',
-    border: 'var(--ink-60)',
-    bg: 'rgba(122, 110, 87, 0.12)',
-  },
-  rare: {
-    fg: 'var(--teal-dark)',
-    border: 'var(--teal)',
-    bg: 'rgba(74, 122, 122, 0.12)',
-  },
-  epic: {
-    fg: 'var(--stamp-red-dark)',
-    border: 'var(--stamp-red)',
-    bg: 'rgba(177, 58, 48, 0.12)',
-  },
-};
-
 const FRAME_DIMS: Record<Category, { w: number; h: number }> = {
   avatar: { w: 96, h: 96 },
   cardBack: { w: 96, h: 134 },
@@ -62,15 +45,14 @@ const FRAME_DIMS: Record<Category, { w: number; h: number }> = {
   emote: { w: 96, h: 96 },
 };
 
+type CardState = 'available' | 'equipped' | 'locked';
+
 export function CatalogueScreen({ onExit }: CatalogueScreenProps) {
   const { profile, equipCosmetic } = useUserProfile();
   const { owned } = useInventory();
   const [activeTab, setActiveTab] = useState<Category>('avatar');
 
-  const items = useMemo(
-    () => CATALOGUE.filter((c) => c.category === activeTab),
-    [activeTab],
-  );
+  const items = useMemo(() => CATALOGUE.filter((c) => c.category === activeTab), [activeTab]);
 
   const equipped = profile?.equippedCosmetics;
 
@@ -80,29 +62,31 @@ export function CatalogueScreen({ onExit }: CatalogueScreenProps) {
     return equipped[cat];
   };
 
-  const ownedCount = useMemo(
-    () => CATALOGUE.filter((c) => owned.has(c.id)).length,
-    [owned],
-  );
+  const ownedCount = useMemo(() => CATALOGUE.filter((c) => owned.has(c.id)).length, [owned]);
 
-  const onEquip = (item: Cosmetic) => {
+  const onActivate = (item: Cosmetic, state: CardState) => {
+    if (state !== 'available') return;
     if (item.category === 'emote') return;
     void equipCosmetic(item.category, item.id);
   };
 
   useKeyboardNav({ onBack: onExit });
 
+  const equippedInTab = equippedForCategory(activeTab);
+  // Default focus per tab: equipped item if any, otherwise first item.
+  const defaultFocusId = equippedInTab ?? items[0]?.id;
+
   return (
-    <div style={pageStyle}>
+    <div style={pageStyle} className="menu-screen">
       <header style={topBarStyle}>
+        <Button kind="ghost" onClick={onExit}>
+          ← back
+        </Button>
         <span style={brandStyle}>WARDROBE</span>
         <span style={topBarSpacer} />
         <span style={countStyle}>
           {ownedCount.toString()} / {CATALOGUE.length.toString()} owned
         </span>
-        <Button kind="ghost" onClick={onExit}>
-          back
-        </Button>
       </header>
 
       <div style={tabRowStyle}>
@@ -112,16 +96,12 @@ export function CatalogueScreen({ onExit }: CatalogueScreenProps) {
             <button
               key={cat}
               type="button"
+              className="ds-catalogue-tab"
+              data-active={active}
               autoFocus={cat === 'avatar'}
               onClick={() => {
+                if (cat === activeTab) return;
                 setActiveTab(cat);
-              }}
-              style={{
-                ...tabStyle,
-                background: active ? 'var(--paper-90)' : 'var(--bureau-80)',
-                color: active ? 'var(--ink-100)' : 'var(--fg2)',
-                borderColor: active ? 'var(--ink-100)' : 'var(--bureau-60)',
-                boxShadow: active ? 'var(--sh-paper)' : 'none',
               }}
             >
               {CATEGORY_LABEL[cat]}
@@ -136,101 +116,93 @@ export function CatalogueScreen({ onExit }: CatalogueScreenProps) {
           {items.map((item) => {
             const isOwned = owned.has(item.id);
             const isEquipped = equippedForCategory(item.category) === item.id;
+            const state: CardState = isEquipped ? 'equipped' : isOwned ? 'available' : 'locked';
             return (
               <CatalogueCard
                 key={item.id}
                 item={item}
-                owned={isOwned}
-                equipped={isEquipped}
-                onEquip={() => {
-                  onEquip(item);
+                state={state}
+                autoFocus={item.id === defaultFocusId}
+                onActivate={() => {
+                  onActivate(item, state);
                 }}
               />
             );
           })}
         </div>
       </main>
+      <div style={footerHintStyle}>↑↓←→ navigate · enter equip · esc back</div>
     </div>
   );
 }
 
 interface CardProps {
   readonly item: Cosmetic;
-  readonly owned: boolean;
-  readonly equipped: boolean;
-  readonly onEquip: () => void;
+  readonly state: CardState;
+  readonly autoFocus: boolean;
+  readonly onActivate: () => void;
 }
 
-function CatalogueCard({ item, owned, equipped, onEquip }: CardProps) {
-  const tone = RARITY_TONE[item.rarity];
+function CatalogueCard({ item, state, autoFocus, onActivate }: CardProps) {
   const dims = FRAME_DIMS[item.category];
-  const isEmote = item.category === 'emote';
+  const isAvatar = item.category === 'avatar';
+  const frameBg = 'var(--bureau-100)';
 
   return (
-    <div style={{ ...itemCardStyle, opacity: owned ? 1 : 0.6 }}>
+    <button
+      type="button"
+      className="ds-cosmetic-card"
+      data-state={state}
+      autoFocus={autoFocus}
+      aria-disabled={state !== 'available'}
+      onClick={onActivate}
+    >
       <div
+        className="ds-cosmetic-card__frame"
         style={{
-          ...frameStyle,
           width: dims.w,
           height: dims.h,
-          borderColor: equipped ? 'var(--ochre)' : 'var(--ink-100)',
-          boxShadow: equipped ? '0 0 0 2px var(--ochre)' : 'var(--sh-paper)',
+          background: frameBg,
+          backgroundSize: '100% 100%',
+          backgroundRepeat: 'no-repeat',
         }}
       >
         <img
-          className="sprite"
+          className="sprite ds-cosmetic-card__sprite"
           src={item.spritePath}
           alt={item.name}
-          style={{
-            width: '100%',
-            height: '100%',
-            objectFit: 'contain',
-            filter: owned ? 'none' : 'grayscale(0.85) brightness(0.7)',
-          }}
+          style={{ objectPosition: isAvatar ? 'center bottom' : 'center' }}
         />
-        {!owned && <div style={lockBadgeStyle}>LOCKED</div>}
+        {state === 'locked' && <div className="ds-cosmetic-card__lock">LOCKED</div>}
       </div>
-      <div style={metaRowStyle}>
-        <div style={nameColStyle}>
-          <div style={nameStyle}>{item.name}</div>
-          <div style={idStyle}>{item.id.toUpperCase()}</div>
+      <div className="ds-cosmetic-card__meta">
+        <div className="ds-cosmetic-card__name-col">
+          <div className="ds-cosmetic-card__name">{item.name}</div>
+          <div className="ds-cosmetic-card__id">{item.id.toUpperCase()}</div>
         </div>
-        <div
-          style={{
-            ...rarityChipStyle,
-            color: tone.fg,
-            borderColor: tone.border,
-            background: tone.bg,
-          }}
-        >
+        <div className="ds-cosmetic-card__rarity" data-rarity={item.rarity}>
           {RARITY_LABEL[item.rarity]}
         </div>
       </div>
-      {!isEmote && (
-        <div style={actionRowStyle}>
-          {equipped ? (
-            <span style={equippedBadgeStyle}>EQUIPPED</span>
-          ) : owned ? (
-            <Button kind="primary" onClick={onEquip}>
-              equip
-            </Button>
-          ) : (
-            <span style={lockedNoteStyle}>find in lootbox</span>
-          )}
-        </div>
-      )}
-    </div>
+      <div className="ds-cosmetic-card__status">
+        {state === 'equipped' && <span className="ds-cosmetic-card__equipped-badge">EQUIPPED</span>}
+        {state === 'locked' && <span className="ds-cosmetic-card__hint">find in lootbox</span>}
+        {state === 'available' && (
+          <span className="ds-cosmetic-card__cta">enter to equip ▸</span>
+        )}
+      </div>
+    </button>
   );
 }
 
 const descriptionFor = (cat: Category): string => {
   switch (cat) {
     case 'avatar':
-      return 'Pixel sprites worn in the player banner during table play.';
+      return 'Character portraits worn in the player banner during table play.';
     case 'cardBack':
       return 'Pattern on the back of every card in the deck and opponent hands.';
     case 'banner':
-      return 'Chrome around the player avatar + name during table play.';
+      return 'Frame around your avatar + name during a match.';
     case 'felt':
       return 'Table-felt background covering the play area.';
     case 'emote':
@@ -287,21 +259,8 @@ const tabRowStyle: CSSProperties = {
   flexWrap: 'wrap',
 };
 
-const tabStyle: CSSProperties = {
-  fontFamily: 'var(--font-display)',
-  fontSize: 12,
-  fontWeight: 700,
-  letterSpacing: 'var(--ls-stamp)',
-  textTransform: 'uppercase',
-  padding: '8px 14px',
-  border: '1px solid',
-  borderRadius: 0,
-  cursor: 'pointer',
-  transition: 'background var(--d-fast)',
-};
-
 const dossierStyle: CSSProperties = {
-  margin: '14px 18px 32px',
+  margin: '14px 18px 18px',
   padding: '24px 28px 32px',
   background: 'var(--paper-90)',
   color: 'var(--ink-90)',
@@ -324,107 +283,12 @@ const gridStyle: CSSProperties = {
   gap: 18,
 };
 
-const itemCardStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 8,
-  padding: 12,
-  background: 'var(--paper-100)',
-  border: '1px solid var(--paper-70)',
-  transition: 'opacity var(--d-fast)',
-};
-
-const frameStyle: CSSProperties = {
-  background: 'var(--bureau-100)',
-  border: '1px solid',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  position: 'relative',
-  margin: '0 auto',
-  imageRendering: 'pixelated',
-};
-
-const lockBadgeStyle: CSSProperties = {
-  position: 'absolute',
-  bottom: 4,
-  right: 4,
-  fontFamily: 'var(--font-mono)',
-  fontSize: 9,
-  fontWeight: 700,
-  letterSpacing: 'var(--ls-mono)',
-  color: 'var(--paper-100)',
-  background: 'var(--ink-100)',
-  padding: '2px 6px',
-  textTransform: 'uppercase',
-};
-
-const metaRowStyle: CSSProperties = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'flex-start',
-  gap: 8,
-};
-
-const nameColStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 2,
-  minWidth: 0,
-};
-
-const nameStyle: CSSProperties = {
-  fontFamily: 'var(--font-display)',
-  fontWeight: 700,
-  fontSize: 14,
-  letterSpacing: 'var(--ls-display)',
-  textTransform: 'uppercase',
-  color: 'var(--ink-100)',
-};
-
-const idStyle: CSSProperties = {
-  fontFamily: 'var(--font-mono)',
-  fontSize: 9,
-  letterSpacing: 'var(--ls-mono)',
-  color: 'var(--ink-70)',
-  textTransform: 'uppercase',
-};
-
-const rarityChipStyle: CSSProperties = {
-  fontFamily: 'var(--font-mono)',
-  fontSize: 9,
-  fontWeight: 700,
-  letterSpacing: 'var(--ls-mono)',
-  textTransform: 'uppercase',
-  padding: '2px 7px',
-  border: '1px solid',
-  whiteSpace: 'nowrap',
-};
-
-const actionRowStyle: CSSProperties = {
-  display: 'flex',
-  justifyContent: 'flex-end',
-  alignItems: 'center',
-  marginTop: 4,
-};
-
-const equippedBadgeStyle: CSSProperties = {
-  fontFamily: 'var(--font-display)',
-  fontSize: 11,
-  fontWeight: 700,
-  letterSpacing: 'var(--ls-stamp)',
-  textTransform: 'uppercase',
-  color: 'var(--ochre-dark)',
-  border: '1px solid var(--ochre)',
-  padding: '4px 10px',
-  background: 'rgba(200, 154, 58, 0.1)',
-};
-
-const lockedNoteStyle: CSSProperties = {
+const footerHintStyle: CSSProperties = {
   fontFamily: 'var(--font-mono)',
   fontSize: 10,
   letterSpacing: 'var(--ls-mono)',
   textTransform: 'uppercase',
-  color: 'var(--ink-70)',
-  fontStyle: 'italic',
+  color: 'var(--fg3)',
+  textAlign: 'center',
+  padding: '0 18px 24px',
 };

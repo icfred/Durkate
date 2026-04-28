@@ -153,7 +153,8 @@
   line-height: var(--lh-body);
 }
 
-/* Chevron — fades + slides in on focus/hover */
+/* Chevron — CSS-drawn right-pointing triangle, fades + slides in on focus.
+   Drawn with borders so the shape stays pixel-perfect regardless of font. */
 .ds-menu-tile__chevron {
   flex: 0 0 auto;
   display: flex;
@@ -161,10 +162,6 @@
   justify-content: center;
   width: 0;
   overflow: hidden;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 36px;
-  color: var(--stamp-red);
   opacity: 0;
   transform: translateX(8px);
   transition:
@@ -174,9 +171,19 @@
   user-select: none;
 }
 
+.ds-menu-tile__chevron::after {
+  content: '';
+  display: block;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 12px 0 12px 16px;
+  border-color: transparent transparent transparent var(--stamp-red);
+}
+
 .ds-menu-tile:focus-visible .ds-menu-tile__chevron,
 .ds-menu-tile:hover:not(:disabled) .ds-menu-tile__chevron {
-  width: 48px;
+  width: 56px;
   opacity: 1;
   transform: translateX(0);
 }

@@ -43,9 +43,7 @@ export const MenuTile = forwardRef<HTMLButtonElement, MenuTileProps>(function Me
         <div className="ds-menu-tile__subtitle">{subtitle}</div>
       </div>
       {trailing && <div className="ds-menu-tile__trailing">{trailing}</div>}
-      <div className="ds-menu-tile__chevron" aria-hidden>
-        ›
-      </div>
+      <div className="ds-menu-tile__chevron" aria-hidden />
       {activeMark && <div className="ds-menu-tile__active-mark">{activeMark}</div>}
     </button>
   );

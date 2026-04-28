@@ -1,0 +1,266 @@
+/* Cosmetic card — whole card is a button so keyboard nav reaches every
+   item, not just the EQUIP control. Three states via data-state. */
+.ds-cosmetic-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--paper-100);
+  color: var(--ink-90);
+  border: 1px solid var(--paper-70);
+  border-radius: 0;
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--font-typewriter);
+  transition:
+    transform var(--d-base) var(--ease-snap),
+    box-shadow var(--d-base) var(--ease-snap),
+    border-color var(--d-fast),
+    background var(--d-fast);
+  width: 100%;
+}
+
+.ds-cosmetic-card:focus,
+.ds-cosmetic-card:focus-visible {
+  outline: none;
+}
+
+.ds-cosmetic-card:hover {
+  background: var(--paper-90);
+  border-color: var(--ink-100);
+}
+
+.ds-cosmetic-card:focus-visible {
+  background: var(--paper-100);
+  border-color: var(--ink-100);
+  transform: scale(1.04);
+  box-shadow:
+    4px 4px 0 var(--ink-100),
+    0 0 0 2px var(--ochre);
+  z-index: 2;
+}
+
+.ds-cosmetic-card:active {
+  transform: scale(0.99);
+}
+
+/* Equipped: ochre frame + corner ribbon. */
+.ds-cosmetic-card[data-state='equipped'] {
+  border-color: var(--ochre);
+  background: rgba(200, 154, 58, 0.08);
+}
+.ds-cosmetic-card[data-state='equipped']:focus-visible {
+  box-shadow:
+    4px 4px 0 var(--ochre-dark),
+    0 0 0 2px var(--ochre);
+}
+
+/* Locked: desaturated, dashed border. Still focusable so the user can browse. */
+.ds-cosmetic-card[data-state='locked'] {
+  background: var(--paper-90);
+  border-style: dashed;
+  border-color: var(--paper-70);
+  cursor: default;
+}
+.ds-cosmetic-card[data-state='locked']:hover {
+  background: var(--paper-80);
+}
+
+.ds-cosmetic-card__frame {
+  background: var(--bureau-100);
+  border: 1px solid var(--ink-100);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  margin: 0 auto;
+  image-rendering: pixelated;
+  box-shadow: var(--sh-paper);
+}
+
+.ds-cosmetic-card[data-state='equipped'] .ds-cosmetic-card__frame {
+  border-color: var(--ochre);
+  box-shadow: 0 0 0 2px var(--ochre);
+}
+
+.ds-cosmetic-card[data-state='locked'] .ds-cosmetic-card__frame {
+  box-shadow: none;
+  filter: grayscale(0.4) brightness(0.85);
+}
+
+.ds-cosmetic-card__sprite {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ds-cosmetic-card[data-state='locked'] .ds-cosmetic-card__sprite {
+  filter: grayscale(0.85) brightness(0.7);
+}
+
+.ds-cosmetic-card__lock {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: var(--ls-mono);
+  color: var(--paper-100);
+  background: var(--ink-100);
+  padding: 2px 6px;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.ds-cosmetic-card__meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.ds-cosmetic-card__name-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ds-cosmetic-card__name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: var(--ls-display);
+  text-transform: uppercase;
+  color: var(--ink-100);
+}
+
+.ds-cosmetic-card__id {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: var(--ls-mono);
+  color: var(--ink-70);
+  text-transform: uppercase;
+}
+
+.ds-cosmetic-card__rarity {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: var(--ls-mono);
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border: 1px solid;
+  white-space: nowrap;
+}
+
+.ds-cosmetic-card__rarity[data-rarity='common'] {
+  color: var(--ink-70);
+  border-color: var(--ink-60);
+  background: rgba(122, 110, 87, 0.12);
+}
+.ds-cosmetic-card__rarity[data-rarity='rare'] {
+  color: var(--teal-dark);
+  border-color: var(--teal);
+  background: rgba(74, 122, 122, 0.12);
+}
+.ds-cosmetic-card__rarity[data-rarity='epic'] {
+  color: var(--stamp-red-dark);
+  border-color: var(--stamp-red);
+  background: rgba(177, 58, 48, 0.12);
+}
+
+/* Status footer — mirrors button row but text-only since the whole card
+   is now the equip control. */
+.ds-cosmetic-card__status {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  margin-top: 4px;
+  min-height: 22px;
+}
+
+.ds-cosmetic-card__hint {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: var(--ls-mono);
+  text-transform: uppercase;
+  color: var(--ink-70);
+  font-style: italic;
+}
+
+.ds-cosmetic-card__equipped-badge {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: var(--ls-stamp);
+  text-transform: uppercase;
+  color: var(--ochre-dark);
+  border: 1px solid var(--ochre);
+  padding: 4px 10px;
+  background: rgba(200, 154, 58, 0.1);
+}
+
+.ds-cosmetic-card__cta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: var(--ls-mono);
+  text-transform: uppercase;
+  color: var(--ink-70);
+  opacity: 0;
+  transition: opacity var(--d-fast);
+}
+
+.ds-cosmetic-card[data-state='available']:focus-visible .ds-cosmetic-card__cta,
+.ds-cosmetic-card[data-state='available']:hover .ds-cosmetic-card__cta {
+  opacity: 1;
+  color: var(--stamp-red-dark);
+}
+
+/* Tab pills — focusable, share the same pop-on-focus rhythm as cards. */
+.ds-catalogue-tab {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: var(--ls-stamp);
+  text-transform: uppercase;
+  padding: 8px 14px;
+  border: 1px solid;
+  border-radius: 0;
+  cursor: pointer;
+  transition:
+    background var(--d-fast),
+    color var(--d-fast),
+    transform var(--d-fast) var(--ease-snap),
+    box-shadow var(--d-fast);
+  background: var(--bureau-80);
+  color: var(--fg2);
+  border-color: var(--bureau-60);
+}
+
+.ds-catalogue-tab[data-active='true'] {
+  background: var(--paper-90);
+  color: var(--ink-100);
+  border-color: var(--ink-100);
+  box-shadow: var(--sh-paper);
+}
+
+.ds-catalogue-tab:focus,
+.ds-catalogue-tab:focus-visible {
+  outline: none;
+}
+
+.ds-catalogue-tab:focus-visible {
+  transform: translateY(-2px);
+  box-shadow:
+    2px 2px 0 var(--ink-100),
+    0 0 0 2px var(--ochre);
+  z-index: 2;
+}
+
+.ds-catalogue-tab:hover {
+  background: var(--paper-90);
+  color: var(--ink-100);
+}
