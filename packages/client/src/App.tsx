@@ -6,6 +6,10 @@ import { useGlobalMuteShortcut } from './audio/useGlobalMuteShortcut';
 import { useAuth } from './auth/useAuth';
 import { AuthFlow } from './screens/AuthFlow';
 import { MenuScreen } from './screens/MenuScreen';
+import { OfflineMenu } from './screens/OfflineMenu';
+import { OnlineMenu } from './screens/OnlineMenu';
+import { CosmeticsMenu } from './screens/CosmeticsMenu';
+import { SettingsMenu } from './screens/SettingsMenu';
 import { PracticeScreen } from './screens/PracticeScreen';
 import { NetworkedGameScreen } from './screens/NetworkedGameScreen';
 import { CatalogueScreen } from './screens/CatalogueScreen';
@@ -16,6 +20,10 @@ import { postDailyTopup } from './economy/api';
 
 type Route =
   | { readonly type: 'menu' }
+  | { readonly type: 'offline' }
+  | { readonly type: 'online' }
+  | { readonly type: 'cosmetics' }
+  | { readonly type: 'settings' }
   | { readonly type: 'practice' }
   | { readonly type: 'networked'; readonly matchId: string }
   | { readonly type: 'catalogue' }
@@ -57,31 +65,66 @@ function Routed() {
     case 'menu':
       return (
         <MenuScreen
+          onQuickplay={() => {
+            setRoute({ type: 'practice' });
+          }}
+          onOffline={() => {
+            setRoute({ type: 'offline' });
+          }}
+          onOnline={() => {
+            setRoute({ type: 'online' });
+          }}
+          onCosmetics={() => {
+            setRoute({ type: 'cosmetics' });
+          }}
+          onSettings={() => {
+            setRoute({ type: 'settings' });
+          }}
+        />
+      );
+    case 'offline':
+      return (
+        <OfflineMenu
           onPractice={() => {
             setRoute({ type: 'practice' });
           }}
+          onBack={goMenu}
+        />
+      );
+    case 'online':
+      return (
+        <OnlineMenu
           onHost={(code) => {
             setRoute({ type: 'networked', matchId: code });
           }}
           onJoin={(code) => {
             setRoute({ type: 'networked', matchId: code });
           }}
-          onCatalogue={() => {
+          onBack={goMenu}
+        />
+      );
+    case 'cosmetics':
+      return (
+        <CosmeticsMenu
+          onWardrobe={() => {
             setRoute({ type: 'catalogue' });
           }}
           onLootbox={() => {
             setRoute({ type: 'lootbox' });
           }}
+          onBack={goMenu}
         />
       );
+    case 'settings':
+      return <SettingsMenu onBack={goMenu} />;
     case 'practice':
       return <PracticeScreen onExit={goMenu} />;
     case 'networked':
       return <NetworkedGameScreen matchId={route.matchId} onExit={goMenu} />;
     case 'catalogue':
-      return <CatalogueScreen onExit={goMenu} />;
+      return <CatalogueScreen onExit={() => { setRoute({ type: 'cosmetics' }); }} />;
     case 'lootbox':
-      return <LootboxScreen onExit={goMenu} />;
+      return <LootboxScreen onExit={() => { setRoute({ type: 'cosmetics' }); }} />;
   }
 }
 
