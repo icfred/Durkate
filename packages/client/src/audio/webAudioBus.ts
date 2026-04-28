@@ -261,6 +261,90 @@ const voices: Record<SfxId, (s: BusState) => void> = {
     tone(s, { freq: 466, duration: 0.14, type: 'triangle', gain: 0.16, startOffset: 0.1 });
     tone(s, { freq: 349, duration: 0.22, type: 'triangle', gain: 0.16, startOffset: 0.22 });
   },
+  // Catalogue tab switch — papery thunk, lower than ui-click.
+  'ui-tab': (s) => {
+    tone(s, {
+      freq: 220,
+      freqEnd: 140,
+      duration: 0.07,
+      type: 'sine',
+      gain: 0.14,
+    });
+    noiseBurst(s, {
+      duration: 0.04,
+      freq: 1100,
+      q: 5,
+      gain: 0.07,
+      highpass: 700,
+    });
+  },
+  // Lootbox open — anticipation whoosh, mid-band noise sweep up.
+  'lootbox-open': (s) => {
+    noiseBurst(s, {
+      duration: 0.32,
+      freq: 400,
+      freqEnd: 1800,
+      q: 3,
+      gain: 0.16,
+      highpass: 200,
+    });
+    tone(s, {
+      freq: 220,
+      freqEnd: 660,
+      duration: 0.32,
+      type: 'sine',
+      gain: 0.1,
+    });
+  },
+  // Common reveal — soft single chime.
+  'lootbox-reveal-common': (s) => {
+    tone(s, { freq: 587, duration: 0.18, type: 'sine', gain: 0.16 });
+    tone(s, { freq: 880, duration: 0.22, type: 'sine', gain: 0.1, startOffset: 0.04 });
+  },
+  // Rare reveal — bright two-note ascent with shimmer.
+  'lootbox-reveal-rare': (s) => {
+    tone(s, { freq: 659, duration: 0.16, type: 'sine', gain: 0.18 });
+    tone(s, { freq: 988, duration: 0.22, type: 'sine', gain: 0.18, startOffset: 0.1 });
+    tone(s, { freq: 1318, duration: 0.28, type: 'triangle', gain: 0.1, startOffset: 0.18 });
+  },
+  // Epic reveal — fanfare arpeggio + stamp transient. Bigger and brassier.
+  'lootbox-reveal-epic': (s) => {
+    // Brassy arpeggio C5–E5–G5–C6.
+    tone(s, { freq: 523, duration: 0.16, type: 'triangle', gain: 0.2 });
+    tone(s, { freq: 659, duration: 0.16, type: 'triangle', gain: 0.2, startOffset: 0.09 });
+    tone(s, { freq: 784, duration: 0.2, type: 'triangle', gain: 0.2, startOffset: 0.18 });
+    tone(s, { freq: 1046, duration: 0.36, type: 'triangle', gain: 0.22, startOffset: 0.28 });
+    // Low resonant ring underneath.
+    tone(s, { freq: 130, duration: 0.55, type: 'sine', gain: 0.18, startOffset: 0.05 });
+    // Sparkle wash on top.
+    noiseBurst(s, {
+      duration: 0.5,
+      freq: 4000,
+      freqEnd: 7000,
+      q: 4,
+      gain: 0.08,
+      startOffset: 0.18,
+      highpass: 3000,
+    });
+  },
+  // Coin chime — bright two-note +shimmer. Used for earnings toast.
+  'coin-chime': (s) => {
+    tone(s, { freq: 1175, duration: 0.12, type: 'sine', gain: 0.16 });
+    tone(s, { freq: 1568, duration: 0.18, type: 'sine', gain: 0.16, startOffset: 0.06 });
+    noiseBurst(s, {
+      duration: 0.14,
+      freq: 4500,
+      q: 8,
+      gain: 0.06,
+      startOffset: 0.04,
+      highpass: 3500,
+    });
+  },
+  // Cosmetic equipped — short positive ping.
+  'cosmetic-equip': (s) => {
+    tone(s, { freq: 784, duration: 0.1, type: 'sine', gain: 0.16 });
+    tone(s, { freq: 1175, duration: 0.14, type: 'sine', gain: 0.16, startOffset: 0.05 });
+  },
 };
 
 export const webAudioBus: SfxBus = {

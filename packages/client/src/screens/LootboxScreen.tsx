@@ -1,10 +1,11 @@
-import { useCallback, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { findCosmetic, LOOTBOX_COST_COINS, type Rarity } from '@durak/shared';
 import { useUserProfile } from '../auth/useUserProfile';
 import { postLootboxPurchase, type LootboxPurchaseResponse } from '../economy/api';
 import { Button } from '../ui/ds';
 import { useEarnings } from '../ui/EarningsToast';
 import { useKeyboardNav } from '../ui/useKeyboardNav';
+import { useSfx } from '../audio/useSfx';
 
 interface LootboxScreenProps {
   readonly onExit: () => void;
@@ -13,6 +14,7 @@ interface LootboxScreenProps {
 export function LootboxScreen({ onExit }: LootboxScreenProps) {
   const { profile } = useUserProfile();
   const earnings = useEarnings();
+  const sfx = useSfx();
   const [reveal, setReveal] = useState<LootboxPurchaseResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -24,6 +26,7 @@ export function LootboxScreen({ onExit }: LootboxScreenProps) {
     setError(null);
     setBusy(true);
     setReveal(null);
+    sfx('lootbox-open');
     postLootboxPurchase()
       .then((res) => {
         setReveal(res);
@@ -37,7 +40,19 @@ export function LootboxScreen({ onExit }: LootboxScreenProps) {
       .finally(() => {
         setBusy(false);
       });
-  }, [earnings]);
+  }, [earnings, sfx]);
+
+  // Reveal chime: rarity-tiered. Fires when a non-refund reveal lands.
+  useEffect(() => {
+    if (!reveal || 'refunded' in reveal) return;
+    const id =
+      reveal.rarity === 'epic'
+        ? 'lootbox-reveal-epic'
+        : reveal.rarity === 'rare'
+          ? 'lootbox-reveal-rare'
+          : 'lootbox-reveal-common';
+    sfx(id);
+  }, [reveal, sfx]);
 
   useKeyboardNav({ onBack: onExit });
 

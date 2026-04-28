@@ -9,6 +9,7 @@ import { useUserProfile } from '../auth/useUserProfile';
 import { useInventory } from '../cosmetics/useInventory';
 import { Button } from '../ui/ds';
 import { useKeyboardNav } from '../ui/useKeyboardNav';
+import { useSfx } from '../audio/useSfx';
 import './CatalogueScreen.css';
 
 interface CatalogueScreenProps {
@@ -53,6 +54,7 @@ type CardState = 'available' | 'equipped' | 'locked';
 export function CatalogueScreen({ onExit }: CatalogueScreenProps) {
   const { profile, equipCosmetic } = useUserProfile();
   const { owned } = useInventory();
+  const sfx = useSfx();
   const [activeTab, setActiveTab] = useState<Category>('avatar');
 
   const items = useMemo(() => CATALOGUE.filter((c) => c.category === activeTab), [activeTab]);
@@ -70,6 +72,7 @@ export function CatalogueScreen({ onExit }: CatalogueScreenProps) {
   const onActivate = (item: Cosmetic, state: CardState) => {
     if (state !== 'available') return;
     if (item.category === 'emote') return;
+    sfx('cosmetic-equip');
     void equipCosmetic(item.category, item.id);
   };
 
@@ -104,6 +107,7 @@ export function CatalogueScreen({ onExit }: CatalogueScreenProps) {
               autoFocus={cat === 'avatar'}
               onClick={() => {
                 if (cat === activeTab) return;
+                sfx('ui-tab');
                 setActiveTab(cat);
               }}
             >

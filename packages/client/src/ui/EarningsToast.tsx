@@ -9,6 +9,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
+import { playSfx } from '../audio/sfx';
 
 interface EarningsEvent {
   readonly id: number;
@@ -32,6 +33,7 @@ export function EarningsProvider({ children }: { readonly children: ReactNode })
     if (coins === 0 && xp === 0) return;
     idRef.current += 1;
     setEvent({ id: idRef.current, coins, xp });
+    if (coins > 0) playSfx('coin-chime');
   }, []);
 
   useEffect(() => {

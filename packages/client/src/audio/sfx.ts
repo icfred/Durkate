@@ -1,7 +1,7 @@
 /**
- * Sound effect IDs. Map to actual audio files in M12; until then, the bus is a no-op.
+ * Sound effect IDs. Procedurally synthesized by `webAudioBus.ts`.
  *
- * Naming: lowercase-kebab-case, namespaced by category (card-/ui-/round-/game-).
+ * Naming: lowercase-kebab-case, namespaced by category (card-/ui-/round-/game-/lootbox-/meta-).
  */
 export type SfxId =
   | 'card-tick'
@@ -11,11 +11,18 @@ export type SfxId =
   | 'card-pass'
   | 'ui-click'
   | 'ui-hover'
+  | 'ui-tab'
   | 'round-end-clean'
   | 'round-end-take'
   | 'game-stamp'
   | 'game-win'
-  | 'game-lose';
+  | 'game-lose'
+  | 'lootbox-open'
+  | 'lootbox-reveal-common'
+  | 'lootbox-reveal-rare'
+  | 'lootbox-reveal-epic'
+  | 'coin-chime'
+  | 'cosmetic-equip';
 
 export interface SfxBus {
   readonly play: (id: SfxId) => void;
