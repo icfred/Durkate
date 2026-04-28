@@ -1,7 +1,7 @@
 ---
 id: T0006
 milestone: M01
-status: active
+status: done
 created: 2026-04-28
 files:
   edit:
