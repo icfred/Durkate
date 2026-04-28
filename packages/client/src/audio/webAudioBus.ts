@@ -247,41 +247,73 @@ const voices: Record<SfxId, (s: BusState) => void> = {
       highpass: 500,
     });
   },
-  // Defender takes — multiple soft brushes layered.
+  // Defender takes — heavy reluctant drag. Lower brush band, longer
+  // sustain, plus a sub-thump at the tail (cards dropping into your
+  // hand). Subtle bitcrush coloration on the bottom for "wrong move"
+  // weight.
   'card-take': (s) => {
     noiseBurst(s, {
-      duration: 0.18,
-      freq: jitter(900, 80),
-      freqEnd: 500,
-      q: 4,
-      gain: 0.16,
-      highpass: 350,
+      duration: 0.26,
+      freq: jitter(540, 60),
+      freqEnd: 240,
+      q: 3,
+      gain: 0.2,
+      highpass: 180,
     });
     noiseBurst(s, {
-      duration: 0.14,
-      freq: jitter(1400, 80),
-      freqEnd: 800,
-      q: 4,
+      duration: 0.18,
+      freq: jitter(1100, 60),
+      freqEnd: 460,
+      q: 3,
       gain: 0.1,
       startOffset: 0.06,
-      highpass: 600,
+      highpass: 350,
+    });
+    // Sub thump landing in hand.
+    crushedTone(s, {
+      freq: 95,
+      freqEnd: 55,
+      duration: 0.14,
+      gain: 0.18,
+      bits: 3,
+      cutoff: 380,
+      detuneCents: 5,
+      startOffset: 0.16,
     });
   },
-  // Pass / forward — softer than snap, lower thump only.
+  // Pass / forward — sharp paper-edge slap with a punchy thunk under it.
+  // Currently this read as too soft against card-snap; new version is
+  // decisive and present without being louder than snap.
   'card-pass': (s) => {
-    tone(s, {
-      freq: jitter(110, 60),
-      freqEnd: 60,
-      duration: 0.09,
-      type: 'sine',
-      gain: 0.18,
-    });
+    // High edge tick — the paper crease catching.
     noiseBurst(s, {
-      duration: 0.04,
-      freq: 1200,
+      duration: 0.05,
+      freq: jitter(2200, 80),
+      q: 7,
+      gain: 0.14,
+      highpass: 1500,
+      attack: 0.001,
+    });
+    // Lower whoosh tail.
+    noiseBurst(s, {
+      duration: 0.08,
+      freq: 1400,
+      freqEnd: 600,
       q: 4,
-      gain: 0.06,
-      highpass: 800,
+      gain: 0.09,
+      startOffset: 0.02,
+      highpass: 500,
+    });
+    // Punchy bitcrushed sub for weight.
+    crushedTone(s, {
+      freq: 145,
+      freqEnd: 70,
+      duration: 0.1,
+      gain: 0.18,
+      bits: 3,
+      cutoff: 600,
+      detuneCents: 4,
+      startOffset: 0.01,
     });
   },
   // Generic UI button click.
@@ -303,64 +335,59 @@ const voices: Record<SfxId, (s: BusState) => void> = {
       gain: 0.06,
     });
   },
-  // Round resolved (defender beat all) — chiptune triumph blip.
-  // Two-note rise (E5→A5) through a 4-bit crush curve with a static-tail
-  // wash so the artifact distortion reads as old-PA grit.
+  // Round resolved cleanly (defender beat all attacks) — bureaucratic
+  // "approved" buzzer. Single dry low-band square pulse, no melody, no
+  // pitch movement — flat acceptance, like the next form being filed.
+  // Plus a paper flap tail for the dossier moving off the table.
   'round-end-clean': (s) => {
     crushedTone(s, {
-      freq: 659,
-      duration: 0.1,
-      gain: 0.14,
-      bits: 4,
-      cutoff: 2400,
-      detuneCents: 9,
+      freq: 196,           // G3 — sub-bureau register
+      duration: 0.14,
+      gain: 0.18,
+      bits: 2,             // hard step quantization
+      cutoff: 700,         // muffled, distant
+      detuneCents: 6,
     });
-    crushedTone(s, {
-      freq: 880,
-      duration: 0.16,
-      gain: 0.16,
-      bits: 4,
-      cutoff: 2400,
-      detuneCents: 9,
-      startOffset: 0.08,
-    });
-    // Tape-hiss tail.
+    // Paper flap follow-through.
     noiseBurst(s, {
-      duration: 0.22,
-      freq: 3200,
-      q: 1.6,
-      gain: 0.05,
-      highpass: 1100,
+      duration: 0.11,
+      freq: 720,
+      q: 3,
+      gain: 0.08,
+      startOffset: 0.05,
+      highpass: 350,
     });
   },
-  // Round resolved (defender took) — broken-radio descent.
-  // Two-note drop (C5→G4) at 3-bit crush with a wider detune for that
-  // queasy, slightly-out-of-tune defeat feel.
+  // Round resolved with a take (defender failed) — REJECTED buzzer.
+  // Two squares at a tritone interval (F2 + B2), pitch-sagging downward,
+  // 2-bit crush, low cutoff. Dissonant by design — this should sound
+  // wrong, oppressive, mechanical. Static crackle underneath.
   'round-end-take': (s) => {
     crushedTone(s, {
-      freq: 523,
-      duration: 0.11,
-      gain: 0.14,
-      bits: 3,
-      cutoff: 1700,
-      detuneCents: 14,
+      freq: 87,            // F2
+      freqEnd: 73,         // sag down
+      duration: 0.32,
+      gain: 0.18,
+      bits: 2,
+      cutoff: 600,
+      detuneCents: 12,
     });
     crushedTone(s, {
-      freq: 392,
-      duration: 0.18,
-      gain: 0.16,
-      bits: 3,
-      cutoff: 1700,
-      detuneCents: 14,
-      startOffset: 0.09,
+      freq: 123,           // B2 — tritone above F2
+      freqEnd: 104,        // sag down
+      duration: 0.32,
+      gain: 0.13,
+      bits: 2,
+      cutoff: 600,
+      detuneCents: 12,
     });
-    // Static crackle underneath.
+    // Low static under the buzz.
     noiseBurst(s, {
-      duration: 0.28,
-      freq: 2000,
-      q: 1.1,
-      gain: 0.06,
-      highpass: 700,
+      duration: 0.36,
+      freq: 1100,
+      q: 0.9,
+      gain: 0.09,
+      highpass: 200,
     });
   },
   // Heavy ink-stamp slam used on game-over.
