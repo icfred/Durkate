@@ -17,7 +17,15 @@ const GROUPS: readonly Group[] = [
   {
     title: 'Cards',
     note: 'Played in the pixi table during a round.',
-    ids: ['card-tick', 'card-snap', 'card-flip', 'card-take', 'card-pass'],
+    ids: [
+      'card-tick',
+      'card-snap',
+      'card-flip',
+      'card-take',
+      'card-pass',
+      'card-illegal',
+      'card-draw',
+    ],
   },
   {
     title: 'UI',
@@ -25,9 +33,19 @@ const GROUPS: readonly Group[] = [
     ids: ['ui-click', 'ui-hover', 'ui-tab'],
   },
   {
+    title: 'Phase',
+    note: "Turn changes — your move vs opponent's.",
+    ids: ['phase-yours', 'phase-theirs'],
+  },
+  {
     title: 'Round',
     note: 'Fires when the round resolves — clean defense or take.',
     ids: ['round-end-clean', 'round-end-take'],
+  },
+  {
+    title: 'Match',
+    note: 'Match starting + clock pressure pulse (re-fire per second).',
+    ids: ['match-start', 'clock-low'],
   },
   {
     title: 'Game',

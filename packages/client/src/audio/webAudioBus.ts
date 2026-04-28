@@ -316,6 +316,39 @@ const voices: Record<SfxId, (s: BusState) => void> = {
       startOffset: 0.01,
     });
   },
+  // Illegal-card buzzer — sharp, dry rejection. Single 2-bit square pulse
+  // at 180 Hz with a tight static tick at the head. ~60ms.
+  'card-illegal': (s) => {
+    crushedTone(s, {
+      freq: 180,
+      duration: 0.06,
+      gain: 0.2,
+      bits: 2,
+      cutoff: 500,
+      detuneCents: 6,
+      attack: 0.001,
+    });
+    noiseBurst(s, {
+      duration: 0.02,
+      freq: 1500,
+      q: 6,
+      gain: 0.1,
+      highpass: 1000,
+      attack: 0.001,
+    });
+  },
+  // Card pulled from talon during a refill. Crisp single-card brush; if
+  // multiple draw in sequence the caller chains them.
+  'card-draw': (s) => {
+    noiseBurst(s, {
+      duration: 0.06,
+      freq: jitter(1400, 80),
+      freqEnd: 800,
+      q: 5,
+      gain: 0.12,
+      highpass: 600,
+    });
+  },
   // Generic UI button click.
   'ui-click': (s) => {
     noiseBurst(s, {
@@ -388,6 +421,93 @@ const voices: Record<SfxId, (s: BusState) => void> = {
       q: 0.9,
       gain: 0.09,
       highpass: 200,
+    });
+  },
+  // Your turn begins — single dry stamp click. Low thud + paper tick.
+  // Short and percussive; attention without ceremony.
+  'phase-yours': (s) => {
+    crushedTone(s, {
+      freq: 110,
+      freqEnd: 55,
+      duration: 0.08,
+      gain: 0.18,
+      bits: 2,
+      cutoff: 600,
+      detuneCents: 4,
+    });
+    noiseBurst(s, {
+      duration: 0.03,
+      freq: 1800,
+      q: 6,
+      gain: 0.1,
+      highpass: 1200,
+      attack: 0.001,
+    });
+  },
+  // Opponent's turn begins — softer paper shuffle, no thud. Reads as
+  // "another desk handling the file now".
+  'phase-theirs': (s) => {
+    noiseBurst(s, {
+      duration: 0.12,
+      freq: 700,
+      freqEnd: 380,
+      q: 4,
+      gain: 0.1,
+      highpass: 280,
+    });
+  },
+  // Match start — heavy mechanical clunk + dossier drop. Gear engaging,
+  // forms hitting the desk. ~400ms.
+  'match-start': (s) => {
+    // Sub clunk.
+    crushedTone(s, {
+      freq: 90,
+      freqEnd: 50,
+      duration: 0.18,
+      gain: 0.22,
+      bits: 2,
+      cutoff: 500,
+      detuneCents: 4,
+    });
+    // Paper riffle — chained brushes.
+    noiseBurst(s, {
+      duration: 0.18,
+      freq: 1200,
+      freqEnd: 600,
+      q: 4,
+      gain: 0.1,
+      highpass: 400,
+      startOffset: 0.06,
+    });
+    noiseBurst(s, {
+      duration: 0.14,
+      freq: 1600,
+      freqEnd: 800,
+      q: 4,
+      gain: 0.08,
+      highpass: 600,
+      startOffset: 0.14,
+    });
+    // Settle hiss.
+    noiseBurst(s, {
+      duration: 0.2,
+      freq: 1800,
+      q: 1.2,
+      gain: 0.05,
+      highpass: 800,
+      startOffset: 0.2,
+    });
+  },
+  // Clock-low pulse — single sub-bass thump designed to be re-fired by
+  // the caller (e.g. once per second) for tension building. Kept short
+  // so consecutive pulses don't overlap.
+  'clock-low': (s) => {
+    crushedTone(s, {
+      freq: 70,
+      duration: 0.08,
+      gain: 0.16,
+      bits: 2,
+      cutoff: 350,
     });
   },
   // Heavy ink-stamp slam used on game-over.

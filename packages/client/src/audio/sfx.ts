@@ -1,7 +1,8 @@
 /**
  * Sound effect IDs. Procedurally synthesized by `webAudioBus.ts`.
  *
- * Naming: lowercase-kebab-case, namespaced by category (card-/ui-/round-/game-/lootbox-/meta-).
+ * Naming: lowercase-kebab-case, namespaced by category
+ * (card-/ui-/round-/game-/lootbox-/phase-/match-/clock-/coin-/cosmetic-).
  */
 export type SfxId =
   | 'card-tick'
@@ -9,11 +10,17 @@ export type SfxId =
   | 'card-flip'
   | 'card-take'
   | 'card-pass'
+  | 'card-illegal'
+  | 'card-draw'
   | 'ui-click'
   | 'ui-hover'
   | 'ui-tab'
+  | 'phase-yours'
+  | 'phase-theirs'
   | 'round-end-clean'
   | 'round-end-take'
+  | 'match-start'
+  | 'clock-low'
   | 'game-stamp'
   | 'game-win'
   | 'game-lose'
