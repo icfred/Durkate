@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useExtend } from '@pixi/react';
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import { AuthProvider } from './auth/AuthProvider';
+import { useGlobalMuteShortcut } from './audio/useGlobalMuteShortcut';
 import { useAuth } from './auth/useAuth';
 import { AuthFlow } from './screens/AuthFlow';
 import { MenuScreen } from './screens/MenuScreen';
@@ -124,6 +125,7 @@ const loadingHintStyle: CSSProperties = {
 
 export function App() {
   useExtend({ Container, Graphics, Sprite, Text });
+  useGlobalMuteShortcut();
   return (
     <AuthProvider>
       <EarningsProvider>
