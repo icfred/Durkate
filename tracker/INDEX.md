@@ -10,11 +10,10 @@ Hand-maintained dashboard. Update at the start and end of each work session.
 
 ## Active tickets
 
-(none)
+- [T0006 — shared types (cards + actions + wire)](tickets/T0006-shared-types.md) — sequential gate; touches `actions.ts` + `wire.ts`
 
 ## Backlog
 
-- [T0006 — shared types (cards + actions + wire)](tickets/T0006-shared-types.md) — sequential gate; touches `actions.ts` + `wire.ts`
 - [T0007 — engine state + deal](tickets/T0007-engine-state-and-deal.md) — depends T0006
 - [T0008 — engine validate + reduce](tickets/T0008-engine-validate-and-reduce.md) — depends T0007
 - [T0009 — engine end + refill + 6-FFA caps](tickets/T0009-engine-end-and-refill.md) — depends T0008
