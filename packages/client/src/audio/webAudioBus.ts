@@ -127,6 +127,87 @@ const jitter = (base: number, cents: number): number => {
   return base * ratio;
 };
 
+/**
+ * Step-quantized fuzz curve. Stair-stepping a smooth wave to N bits gives a
+ * gritty 8-bit timbre rich in aliased harmonics — sounds like a beat-up
+ * propaganda speaker, not a glossy synth.
+ */
+const crushCurve = (bits: number): Float32Array<ArrayBuffer> => {
+  const samples = 1024;
+  // Allocate via ArrayBuffer so the resulting view is typed as
+  // `Float32Array<ArrayBuffer>`, matching `WaveShaperNode.curve`'s
+  // signature under TS strict generics.
+  const curve = new Float32Array(new ArrayBuffer(samples * 4));
+  const steps = Math.pow(2, bits);
+  for (let i = 0; i < samples; i++) {
+    const x = (i * 2) / samples - 1;
+    curve[i] = Math.round(x * steps) / steps;
+  }
+  return curve;
+};
+
+interface CrushedToneOpts {
+  freq: number;
+  freqEnd?: number;
+  duration: number;
+  gain: number;
+  startOffset?: number;
+  /** Detune (cents) on the 2nd osc — beats produce chiptune chorusing. */
+  detuneCents?: number;
+  /** Bit-depth of the quantization curve. Lower = grittier. 3–5 is the
+   *  sweet spot; below 3 turns into pure noise. */
+  bits?: number;
+  /** Post-fuzz lowpass cutoff (Hz). Tames upper-band aliasing harshness. */
+  cutoff?: number;
+  attack?: number;
+}
+
+/**
+ * Two slightly-detuned square oscillators → bitcrush curve → lowpass →
+ * envelope. Used by the round-end voices for that fuzzy retro arcade feel.
+ */
+const crushedTone = (s: BusState, opts: CrushedToneOpts): void => {
+  const t0 = s.ctx.currentTime + (opts.startOffset ?? 0);
+  const detune = opts.detuneCents ?? 8;
+  const bits = opts.bits ?? 4;
+  const cutoff = opts.cutoff ?? 2400;
+
+  const oscA = s.ctx.createOscillator();
+  const oscB = s.ctx.createOscillator();
+  oscA.type = 'square';
+  oscB.type = 'square';
+  oscA.frequency.setValueAtTime(opts.freq, t0);
+  oscB.frequency.setValueAtTime(opts.freq, t0);
+  oscB.detune.value = detune;
+  if (opts.freqEnd !== undefined) {
+    oscA.frequency.exponentialRampToValueAtTime(opts.freqEnd, t0 + opts.duration);
+    oscB.frequency.exponentialRampToValueAtTime(opts.freqEnd, t0 + opts.duration);
+  }
+
+  const shaper = s.ctx.createWaveShaper();
+  shaper.curve = crushCurve(bits);
+  shaper.oversample = '2x';
+
+  const lp = s.ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = cutoff;
+
+  const env = s.ctx.createGain();
+  const a = opts.attack ?? 0.005;
+  env.gain.setValueAtTime(0.0001, t0);
+  env.gain.exponentialRampToValueAtTime(opts.gain, t0 + a);
+  env.gain.exponentialRampToValueAtTime(0.0001, t0 + opts.duration);
+
+  oscA.connect(shaper);
+  oscB.connect(shaper);
+  shaper.connect(lp).connect(env).connect(s.master);
+
+  oscA.start(t0);
+  oscB.start(t0);
+  oscA.stop(t0 + opts.duration + 0.05);
+  oscB.stop(t0 + opts.duration + 0.05);
+};
+
 const voices: Record<SfxId, (s: BusState) => void> = {
   // Brief paper-tick — used for selection feedback / sort cycles.
   'card-tick': (s) => {
@@ -222,15 +303,65 @@ const voices: Record<SfxId, (s: BusState) => void> = {
       gain: 0.06,
     });
   },
-  // Round resolved (defender beat all) — short two-note up.
+  // Round resolved (defender beat all) — chiptune triumph blip.
+  // Two-note rise (E5→A5) through a 4-bit crush curve with a static-tail
+  // wash so the artifact distortion reads as old-PA grit.
   'round-end-clean': (s) => {
-    tone(s, { freq: 660, duration: 0.09, type: 'sine', gain: 0.14 });
-    tone(s, { freq: 880, duration: 0.12, type: 'sine', gain: 0.14, startOffset: 0.07 });
+    crushedTone(s, {
+      freq: 659,
+      duration: 0.1,
+      gain: 0.14,
+      bits: 4,
+      cutoff: 2400,
+      detuneCents: 9,
+    });
+    crushedTone(s, {
+      freq: 880,
+      duration: 0.16,
+      gain: 0.16,
+      bits: 4,
+      cutoff: 2400,
+      detuneCents: 9,
+      startOffset: 0.08,
+    });
+    // Tape-hiss tail.
+    noiseBurst(s, {
+      duration: 0.22,
+      freq: 3200,
+      q: 1.6,
+      gain: 0.05,
+      highpass: 1100,
+    });
   },
-  // Round resolved (defender took) — short two-note down.
+  // Round resolved (defender took) — broken-radio descent.
+  // Two-note drop (C5→G4) at 3-bit crush with a wider detune for that
+  // queasy, slightly-out-of-tune defeat feel.
   'round-end-take': (s) => {
-    tone(s, { freq: 520, duration: 0.1, type: 'sine', gain: 0.14 });
-    tone(s, { freq: 392, duration: 0.14, type: 'sine', gain: 0.14, startOffset: 0.08 });
+    crushedTone(s, {
+      freq: 523,
+      duration: 0.11,
+      gain: 0.14,
+      bits: 3,
+      cutoff: 1700,
+      detuneCents: 14,
+    });
+    crushedTone(s, {
+      freq: 392,
+      duration: 0.18,
+      gain: 0.16,
+      bits: 3,
+      cutoff: 1700,
+      detuneCents: 14,
+      startOffset: 0.09,
+    });
+    // Static crackle underneath.
+    noiseBurst(s, {
+      duration: 0.28,
+      freq: 2000,
+      q: 1.1,
+      gain: 0.06,
+      highpass: 700,
+    });
   },
   // Heavy ink-stamp slam used on game-over.
   'game-stamp': (s) => {
