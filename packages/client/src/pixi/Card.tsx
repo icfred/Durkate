@@ -1,8 +1,10 @@
-import { useCallback, useMemo } from 'react';
-import { Texture, type Graphics } from 'pixi.js';
+import { useCallback, useEffect, useRef } from 'react';
+import { type Container, type Graphics } from 'pixi.js';
+import gsap from 'gsap';
 import type { Card as CardData, Suit } from '@durak/shared';
 import { theme } from '../theme';
 import { FONT_DISPLAY, FONT_SUIT } from './fonts';
+import { useTexture } from './useTexture';
 
 export const CARD_WIDTH = theme.card.width;
 export const CARD_HEIGHT = theme.card.height;
@@ -47,6 +49,14 @@ interface CardProps {
   /** When face-down and provided, renders this `cb_*` sprite instead of the
    *  fallback programmatic back. Pass the catalogue id (e.g. 'cb_geometric'). */
   readonly backSpriteId?: string;
+  /** When face-up and provided, renders this `cf_*` sprite as the card-face
+   *  background; rank/suit are drawn on top. Pass the catalogue id
+   *  (e.g. 'cf_ivory'). */
+  readonly frontSpriteId?: string;
+  /** When set, the card is mounted with an offset of (dx, dy) and a 0 alpha,
+   *  then GSAP-tweens to its target position over `duration` seconds. Used
+   *  for "draw from talon" type entry animations. */
+  readonly entryFrom?: { readonly dx: number; readonly dy: number; readonly delay?: number };
   readonly onClick?: () => void;
   readonly onPointerEnter?: () => void;
   readonly onPointerLeave?: () => void;
@@ -64,13 +74,39 @@ export function Card({
   trump = false,
   beaten = false,
   backSpriteId,
+  frontSpriteId,
+  entryFrom,
   onClick,
   onPointerEnter,
   onPointerLeave,
 }: CardProps) {
-  const backTexture = useMemo(
-    () => (!card && backSpriteId ? Texture.from(`/sprites/${backSpriteId}.png`) : null),
-    [card, backSpriteId],
+  const entryRef = useRef<Container>(null);
+  useEffect(() => {
+    const t = entryRef.current;
+    if (!t || !entryFrom) return;
+    const { dx, dy, delay = 0 } = entryFrom;
+    t.x = dx;
+    t.y = dy;
+    t.alpha = 0;
+    const tween = gsap.to(t, {
+      x: 0,
+      y: 0,
+      alpha: 1,
+      duration: 0.45,
+      ease: 'power3.out',
+      delay,
+    });
+    return () => {
+      tween.kill();
+    };
+    // Run once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const backTexture = useTexture(
+    !card && backSpriteId ? `/sprites/${backSpriteId}.png` : undefined,
+  );
+  const frontTexture = useTexture(
+    card && frontSpriteId ? `/sprites/${frontSpriteId}.png` : undefined,
   );
   const lift = selected ? 20 : hover ? 10 : 0;
   const outline = outlineOverride ?? theme.color.cardOutlineDefault;
@@ -99,10 +135,19 @@ export function Card({
       }
 
       if (card) {
-        const faceColor = beaten ? 0xcfc3a3 : theme.color.cardFace;
-        g.roundRect(0, 0, CARD_WIDTH, CARD_HEIGHT, CARD_RADIUS)
-          .fill(faceColor)
-          .stroke({ color: outline, width: outlineWidth });
+        if (frontTexture) {
+          // Sprite renders on top; just lay the ink border + beaten tint
+          // overlay (drawn later via opacity).
+          g.roundRect(0, 0, CARD_WIDTH, CARD_HEIGHT, CARD_RADIUS).stroke({
+            color: outline,
+            width: outlineWidth,
+          });
+        } else {
+          const faceColor = beaten ? 0xcfc3a3 : theme.color.cardFace;
+          g.roundRect(0, 0, CARD_WIDTH, CARD_HEIGHT, CARD_RADIUS)
+            .fill(faceColor)
+            .stroke({ color: outline, width: outlineWidth });
+        }
       } else if (backTexture) {
         // Sprite renders on top of the graphics; just lay the ink border so
         // every card edge reads consistently.
@@ -131,7 +176,7 @@ export function Card({
         ).stroke({ color: theme.color.trumpHighlight, width: TRUMP_RING_WIDTH });
       }
     },
-    [card, outline, outlineWidth, trump, beaten, backTexture],
+    [card, outline, outlineWidth, trump, beaten, backTexture, frontTexture],
   );
 
   const interactive = Boolean(onClick ?? onPointerEnter ?? onPointerLeave);
@@ -160,6 +205,7 @@ export function Card({
       {...(onPointerEnter && { onPointerEnter })}
       {...(onPointerLeave && { onPointerLeave })}
     >
+      <pixiContainer ref={entryRef}>
       <pixiGraphics draw={draw} />
       {!card && backTexture && (
         <pixiSprite
@@ -168,6 +214,16 @@ export function Card({
           height={CARD_HEIGHT}
           x={0}
           y={0}
+        />
+      )}
+      {card && frontTexture && (
+        <pixiSprite
+          texture={frontTexture}
+          width={CARD_WIDTH}
+          height={CARD_HEIGHT}
+          x={0}
+          y={0}
+          alpha={beaten ? 0.55 : 1}
         />
       )}
       {card ? (
@@ -226,6 +282,7 @@ export function Card({
           }}
         />
       ) : null}
+      </pixiContainer>
     </pixiContainer>
   );
 }

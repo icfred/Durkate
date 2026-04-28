@@ -8,12 +8,14 @@ interface DiscardProps {
   readonly count: number;
   readonly x: number;
   readonly y: number;
-  readonly backSpriteId?: string;
+  /** One sprite id per visible stack layer; cycled if there are more layers
+   *  than ids. Lets the bita pile show a mix of both players' card backs. */
+  readonly backSpriteIds?: readonly string[];
 }
 
 const ROTATIONS = [-12, 4, -3];
 
-export function Discard({ count, x, y, backSpriteId }: DiscardProps) {
+export function Discard({ count, x, y, backSpriteIds }: DiscardProps) {
   const stackBacks = Math.min(3, count);
 
   const drawLabel = useCallback((g: Graphics) => {
@@ -36,18 +38,24 @@ export function Discard({ count, x, y, backSpriteId }: DiscardProps) {
       {count === 0 ? (
         <pixiGraphics draw={drawEmptyOutline} />
       ) : (
-        Array.from({ length: stackBacks }).map((_, i) => (
-          <pixiContainer
-            key={i}
-            x={CARD_WIDTH / 2 + (i - 1) * 4}
-            y={CARD_HEIGHT / 2 + (i - 1) * 2}
-            angle={ROTATIONS[i] ?? 0}
-            pivot={{ x: CARD_WIDTH / 2, y: CARD_HEIGHT / 2 }}
-            alpha={0.85}
-          >
-            <Card card={undefined} x={0} y={0} {...(backSpriteId && { backSpriteId })} />
-          </pixiContainer>
-        ))
+        Array.from({ length: stackBacks }).map((_, i) => {
+          const layerBack =
+            backSpriteIds && backSpriteIds.length > 0
+              ? backSpriteIds[i % backSpriteIds.length]
+              : undefined;
+          return (
+            <pixiContainer
+              key={i}
+              x={CARD_WIDTH / 2 + (i - 1) * 4}
+              y={CARD_HEIGHT / 2 + (i - 1) * 2}
+              angle={ROTATIONS[i] ?? 0}
+              pivot={{ x: CARD_WIDTH / 2, y: CARD_HEIGHT / 2 }}
+              alpha={0.85}
+            >
+              <Card card={undefined} x={0} y={0} {...(layerBack && { backSpriteId: layerBack })} />
+            </pixiContainer>
+          );
+        })
       )}
       <pixiContainer x={-6} y={CARD_HEIGHT + 16}>
         <pixiGraphics draw={drawLabel} />

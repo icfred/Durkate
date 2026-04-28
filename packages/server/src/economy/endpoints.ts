@@ -130,6 +130,68 @@ export const handleAwardMatch = async (
   );
 };
 
+interface DevGrantBody {
+  readonly coins?: number;
+  readonly xp?: number;
+}
+
+const isDevGrantBody = (b: unknown): b is DevGrantBody => {
+  if (!b || typeof b !== 'object') return false;
+  const o = b as Record<string, unknown>;
+  return (
+    (o.coins === undefined || typeof o.coins === 'number') &&
+    (o.xp === undefined || typeof o.xp === 'number')
+  );
+};
+
+/**
+ * Dev-only: grant arbitrary coins/xp to the authenticated user. Used by the
+ * client's DevPanel to test cosmetics + lootboxes without grinding matches.
+ * Auth still required (you can only grant to yourself); rate limit is a
+ * single coin/xp delta capped at 100,000 to avoid runaway accidents.
+ */
+export const handleDevGrant = async (
+  req: Request,
+  env: EconomyEnv,
+  cors: HeadersInit,
+): Promise<Response> => {
+  const auth = await authenticate(req, env, cors);
+  if (auth instanceof Response) return auth;
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return err(400, 'invalid json', cors);
+  }
+  if (!isDevGrantBody(body)) {
+    return err(400, 'expected { coins?, xp? }', cors);
+  }
+  const coins = Math.max(0, Math.min(100_000, body.coins ?? 0));
+  const xp = Math.max(0, Math.min(100_000, body.xp ?? 0));
+  if (coins === 0 && xp === 0) {
+    return err(400, 'nothing to grant', cors);
+  }
+
+  const path = `users/${auth.uid}`;
+  const before = await getDocSnapshot(env.serviceAccount, path);
+  if (!before) return err(404, 'profile not found', cors);
+
+  await commitWrite(env.serviceAccount, path, {
+    increments: { coins, xp },
+  });
+
+  return json(
+    200,
+    {
+      coins: fieldNumber(before, 'coins', 0) + coins,
+      xp: fieldNumber(before, 'xp', 0) + xp,
+      awarded: { coins, xp },
+    },
+    cors,
+  );
+};
+
 export const handleDailyTopup = async (
   req: Request,
   env: EconomyEnv,

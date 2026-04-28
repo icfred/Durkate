@@ -54,7 +54,7 @@ service cloud.firestore {
       allow read: if request.auth != null && request.auth.uid == userId;
       allow create: if request.auth != null
         && request.auth.uid == userId
-        && itemId in ['av_kosmonavt', 'cb_geometric', 'bn_paper', 'tf_casino']
+        && itemId in ['av_peasant', 'bg_common', 'cb_geometric', 'cf_folk_paper', 'tf_casino']
         && request.resource.data.itemId == itemId;
       allow update, delete: if false;
     }

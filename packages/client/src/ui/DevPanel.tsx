@@ -10,6 +10,7 @@ import {
 } from 'react';
 import type { DevControls } from '../game/useLocalGame';
 import { useEarnings } from './EarningsToast';
+import { postDevGrant } from '../economy/api';
 
 interface GameRegistration {
   readonly dev: DevControls;
@@ -144,23 +145,53 @@ function DevPanel({ registered }: DevPanelProps) {
         <div style={emptyStyle}>open a practice match to see game controls</div>
       )}
 
-      <Section title="Economy">
+      <Section title="Economy (real grants)">
         <Btn
-          label="+50 ₽ · +100 XP toast"
+          label="grant +1000 ₽"
           onClick={() => {
-            earnings.push(50, 100);
+            postDevGrant(1000, 0)
+              .then((r) => {
+                earnings.push(1000, 0);
+                console.log('dev-grant ok', r);
+              })
+              .catch((e: unknown) => {
+                console.warn('dev-grant failed', e);
+              });
           }}
         />
         <Btn
-          label="+5 ₽ · +20 XP toast (practice)"
+          label="grant +10000 ₽"
+          onClick={() => {
+            postDevGrant(10_000, 0)
+              .then((r) => {
+                earnings.push(10_000, 0);
+                console.log('dev-grant ok', r);
+              })
+              .catch((e: unknown) => {
+                console.warn('dev-grant failed', e);
+              });
+          }}
+        />
+        <Btn
+          label="grant +500 XP"
+          onClick={() => {
+            postDevGrant(0, 500)
+              .then((r) => {
+                earnings.push(0, 500);
+                console.log('dev-grant ok', r);
+              })
+              .catch((e: unknown) => {
+                console.warn('dev-grant failed', e);
+              });
+          }}
+        />
+      </Section>
+
+      <Section title="Toasts (visual only)">
+        <Btn
+          label="+5 ₽ · +20 XP toast"
           onClick={() => {
             earnings.push(5, 20);
-          }}
-        />
-        <Btn
-          label="+100 ₽ stipend toast"
-          onClick={() => {
-            earnings.push(100, 0);
           }}
         />
       </Section>

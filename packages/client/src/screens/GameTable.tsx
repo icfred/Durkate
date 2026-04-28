@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Application } from '@pixi/react';
 import type { GameState, Move, Outcome, PlayerId, PlayerView } from '@durak/shared';
 import type { RoundEvent } from '../game/useLocalGame';
@@ -20,13 +20,62 @@ import { EndScreen } from '../ui/EndScreen';
 import { RankBadge } from '../ui/RankBadge';
 import { ActionStamp } from '../ui/ActionStamp';
 import { PlayerBanner, type BannerRole } from '../ui/PlayerBanner';
+import { AvatarSparkles } from '../ui/AvatarEffects';
 import { useUserProfile } from '../auth/useUserProfile';
+import { findCosmetic, cosmeticsByCategory } from '@durak/shared';
+import { useMemo } from 'react';
 
 const SORT_LABEL = {
   rank: 'sorted by rank',
   suit: 'sorted by suit',
   draw: 'sort: draw order',
 } as const;
+
+/** Stable hash of a player id for deterministic bot-cosmetic picks per match. */
+const hashId = (id: string): number => {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = ((h << 5) - h + id.charCodeAt(i)) | 0;
+  return Math.abs(h);
+};
+
+interface BotCosmetics {
+  readonly avatar: string;
+  readonly background: string;
+  readonly cardBack: string;
+  readonly cardFace: string;
+  readonly avatarRarity: 'common' | 'rare' | 'epic';
+}
+
+/**
+ * Pick stable random cosmetics for a bot opponent. Each match gets a fresh
+ * roll because the seed mixes in `Math.random()` at game-start (passed in
+ * as `pid` augmented with a per-match nonce in GameTable). Rolls 60/30/10
+ * common/rare/epic for variety so the user sees the sparkle effect
+ * occasionally.
+ */
+const randomBotCosmetics = (pid: string): BotCosmetics => {
+  const seed = hashId(pid);
+  const r = (seed % 100) / 100;
+  const targetRarity: 'common' | 'rare' | 'epic' =
+    r < 0.6 ? 'common' : r < 0.9 ? 'rare' : 'epic';
+  const avatars = cosmeticsByCategory('avatar').filter((c) => c.rarity === targetRarity);
+  const av = avatars[Math.floor((seed >> 8) % avatars.length)] ?? avatars[0]!;
+  // Card backs and fronts roll independently across the full pool — no
+  // rarity gate, every bot gets a varied deck.
+  const cardBacks = cosmeticsByCategory('cardBack');
+  const cb =
+    cardBacks[Math.floor(((seed >> 4) >>> 0) % cardBacks.length)] ?? cardBacks[0]!;
+  const cardFaces = cosmeticsByCategory('cardFace');
+  const cf =
+    cardFaces[Math.floor(((seed >> 12) >>> 0) % cardFaces.length)] ?? cardFaces[0]!;
+  return {
+    avatar: av.id,
+    background: `bg_${targetRarity}`,
+    cardBack: cb.id,
+    cardFace: cf.id,
+    avatarRarity: av.rarity,
+  };
+};
 
 const BUTTON_WIDTH = 110;
 const BUTTON_GAP = 8;
@@ -191,8 +240,72 @@ export function GameTable({
 
   const equippedFelt = profile?.equippedCosmetics.felt;
   const equippedAvatar = profile?.equippedCosmetics.avatar;
-  const equippedBanner = profile?.equippedCosmetics.banner;
+  const equippedBackground = profile?.equippedCosmetics.background;
   const equippedCardBack = profile?.equippedCosmetics.cardBack;
+  const equippedCardFace = profile?.equippedCosmetics.cardFace;
+
+  // Per-match bot cosmetics — keyed by opponent id + game seed so the bot
+  // gets a fresh outfit (avatar, background, card back, card front) every
+  // match while staying stable within a match.
+  const botCosmetics = useMemo(
+    () =>
+      opponent ? randomBotCosmetics(`${opponent.id}-${state.seed.toString()}`) : null,
+    [opponent, state.seed],
+  );
+
+  // Per-owner card cosmetic lookup. Local player's cards use profile
+  // cosmetics; the opponent's use the bot's randomly-rolled set. The
+  // attacker / defender for the active round determines which cosmetics
+  // apply to attack / defense cards on the table.
+  const localCardBack = equippedCardBack ?? 'cb_geometric';
+  const localCardFace = equippedCardFace ?? 'cf_ivory';
+  const botCardBack = botCosmetics?.cardBack ?? 'cb_geometric';
+  const botCardFace = botCosmetics?.cardFace ?? 'cf_ivory';
+
+  const cardBackFor = (pid: string): string =>
+    pid === localPlayerId ? localCardBack : botCardBack;
+  const cardFaceFor = (pid: string): string =>
+    pid === localPlayerId ? localCardFace : botCardFace;
+
+  const attackerFront = cardFaceFor(state.attackerId);
+  const defenderFront = cardFaceFor(state.defenderId);
+  const opponentBack = opponent ? cardBackFor(opponent.id) : localCardBack;
+
+  // Snapshot the table cards visible just before a resolution starts so we
+  // can render them flying out (to bita / picked up) during isResolving —
+  // by the time `roundEvent` fires, view.table is already empty.
+  const prevTableRef = useRef<typeof view.table>(view.table);
+  if (!isResolving) prevTableRef.current = view.table;
+  const flightSlots = prevTableRef.current;
+
+  const flight =
+    isResolving && roundEvent && flightSlots.length > 0
+      ? roundEvent.type === 'bita'
+        ? {
+            slots: flightSlots,
+            dx: layout.discard.x - layout.table.x,
+            dy: layout.discard.y - layout.table.y,
+            key: roundEvent.key,
+          }
+        : {
+            // take: cards go to the defender's hand. Local defender → fly to
+            // the local hand area; opponent defender → fly up off-screen
+            // toward the opponent banner.
+            slots: flightSlots,
+            dx: 0,
+            dy:
+              state.defenderId === localPlayerId
+                ? layout.hand.y - layout.table.y
+                : -(layout.table.y + 60),
+            key: roundEvent.key,
+          }
+      : null;
+
+  // Show TF2-style sparkle overlay on rare/epic avatars as a PoC for unusuals.
+  const localAvatarRarity = findCosmetic(equippedAvatar ?? '')?.rarity;
+  const showLocalSparkles = localAvatarRarity === 'rare' || localAvatarRarity === 'epic';
+  const showBotSparkles =
+    botCosmetics && (botCosmetics.avatarRarity === 'rare' || botCosmetics.avatarRarity === 'epic');
 
   return (
     <div
@@ -244,13 +357,14 @@ export function GameTable({
           trumpCard={view.trumpCard}
           x={layout.talon.x}
           y={layout.talon.y}
-          {...(equippedCardBack && { backSpriteId: equippedCardBack })}
+          backSpriteId={localCardBack}
+          frontSpriteId={localCardFace}
         />
         <Discard
           count={view.discardSize}
           x={layout.discard.x}
           y={layout.discard.y}
-          {...(equippedCardBack && { backSpriteId: equippedCardBack })}
+          backSpriteIds={[localCardBack, botCardBack]}
         />
 
         <Table
@@ -259,8 +373,11 @@ export function GameTable({
           y={layout.table.y}
           areaWidth={layout.table.areaWidth}
           trump={view.trump}
+          attackerFrontSpriteId={attackerFront}
+          defenderFrontSpriteId={defenderFront}
           {...(isMyDefense && !isResolving && { focusedAttackIndex: input.focusedAttackIndex })}
           {...(focusedTargetState && { focusedTargetState })}
+          {...(flight && { flight })}
         />
 
         <Hand
@@ -269,6 +386,8 @@ export function GameTable({
           y={layout.hand.y}
           areaWidth={layout.hand.areaWidth}
           trump={view.trump}
+          frontSpriteId={localCardFace}
+          talonOrigin={layout.talon}
           {...(input.selectedIndex !== null && { selectedIndex: input.selectedIndex })}
           {...(input.hoveredIndex !== null && { hoveredIndex: input.hoveredIndex })}
           legalCardKeys={hints.legalCardKeys}
@@ -309,16 +428,18 @@ export function GameTable({
             cardCount={localCardCount}
             role={localRole}
             isYou
-            avatar={`/sprites/${equippedAvatar ?? 'av_kosmonavt'}.png`}
-            frame={equippedBanner ?? 'bn_paper'}
+            avatar={`/sprites/${equippedAvatar ?? 'av_peasant'}.png`}
+            background={equippedBackground ?? 'bg_common'}
+            {...(showLocalSparkles && { avatarOverlay: <AvatarSparkles /> })}
           />
-          {opponent && (
+          {opponent && botCosmetics && (
             <PlayerBanner
               displayName={opponentName}
               cardCount={opponentCardCount}
               role={opponentRole}
-              avatar="/sprites/av_bear.png"
-              frame="bn_brass"
+              avatar={`/sprites/${botCosmetics.avatar}.png`}
+              background={botCosmetics.background}
+              {...(showBotSparkles && { avatarOverlay: <AvatarSparkles /> })}
             />
           )}
         </div>

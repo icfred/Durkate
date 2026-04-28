@@ -31,8 +31,10 @@ const parseEquipped = (data: DocumentData | undefined): EquippedCosmetics => {
   if (!eq || typeof eq !== 'object') return { ...DEFAULT_UNLOCKS };
   return {
     avatar: typeof eq.avatar === 'string' ? eq.avatar : DEFAULT_UNLOCKS.avatar,
+    background:
+      typeof eq.background === 'string' ? eq.background : DEFAULT_UNLOCKS.background,
     cardBack: typeof eq.cardBack === 'string' ? eq.cardBack : DEFAULT_UNLOCKS.cardBack,
-    banner: typeof eq.banner === 'string' ? eq.banner : DEFAULT_UNLOCKS.banner,
+    cardFace: typeof eq.cardFace === 'string' ? eq.cardFace : DEFAULT_UNLOCKS.cardFace,
     felt: typeof eq.felt === 'string' ? eq.felt : DEFAULT_UNLOCKS.felt,
   };
 };

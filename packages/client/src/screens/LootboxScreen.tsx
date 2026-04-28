@@ -105,6 +105,13 @@ function RevealCard({ reveal }: RevealProps) {
   }
   const cosmetic = findCosmetic(reveal.itemId);
   const halo = HALO[reveal.rarity];
+  // Avatars composite over a per-rarity background sprite so the lootbox
+  // reveal shows the AI-generated rarity art behind the character. Other
+  // cosmetics already carry their own decoration so they stay on bureau.
+  const isAvatar = reveal.category === 'avatar';
+  const frameBg = isAvatar
+    ? `url('/sprites/bg_${reveal.rarity}.png')`
+    : 'var(--bureau-100)';
 
   return (
     <>
@@ -113,13 +120,23 @@ function RevealCard({ reveal }: RevealProps) {
         <div style={revealLabel}>NEW UNLOCK</div>
         <div
           key={reveal.itemId}
-          style={{ ...spriteFrame, borderColor: halo.border, boxShadow: halo.shadow }}
+          style={{
+            ...spriteFrame,
+            borderColor: halo.border,
+            boxShadow: halo.shadow,
+            background: frameBg,
+            backgroundSize: '100% 100%',
+            backgroundRepeat: 'no-repeat',
+          }}
         >
           <img
             className="sprite"
             src={cosmetic?.spritePath ?? `/sprites/${reveal.itemId}.png`}
             alt={cosmetic?.name ?? reveal.itemId}
-            style={spriteStyle}
+            style={{
+              ...spriteStyle,
+              ...(isAvatar && { objectPosition: 'center bottom', maxHeight: '100%' }),
+            }}
           />
         </div>
         <div style={nameStyle}>{cosmetic?.name ?? reveal.itemId}</div>
@@ -159,10 +176,12 @@ const labelFor = (category: string): string => {
   switch (category) {
     case 'avatar':
       return 'Avatar';
+    case 'background':
+      return 'Background';
     case 'cardBack':
       return 'Card Back';
-    case 'banner':
-      return 'Banner Frame';
+    case 'cardFace':
+      return 'Card Front';
     case 'felt':
       return 'Table Felt';
     case 'emote':

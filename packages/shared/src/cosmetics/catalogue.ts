@@ -1,8 +1,10 @@
 /**
- * Static catalogue of every cosmetic in the game. Names + rarities mirror
- * `design-system/mockups/cosmetics-catalogue.html`. Rarity per category is
- * 3 common / 1 rare / 1 epic per the design-system rules. The catalogue
- * itself is the source of truth for drop tables and the UI.
+ * Static catalogue of every cosmetic in the game. The catalogue itself is
+ * the source of truth for drop tables and the UI.
+ *
+ * Rarity per category: 3 common / 1 rare / 1 epic — except `background`
+ * which has only 1 per tier (3 total) since rarity tiers are themselves
+ * the variants.
  */
 
 import type { Category, Cosmetic, EquippedCosmetics, Rarity } from './types';
@@ -15,12 +17,17 @@ const c = (
 ): Cosmetic => ({ id, category, rarity, name, spritePath: `/sprites/${id}.png` });
 
 export const CATALOGUE: readonly Cosmetic[] = [
-  // Avatars — pixel sprites worn in the player banner.
-  c('av_bear', 'avatar', 'common', 'Misha'),
-  c('av_kosmonavt', 'avatar', 'common', 'Kosmonavt'),
-  c('av_soldat', 'avatar', 'common', 'Soldat'),
+  // Avatars — character portraits worn in the player banner.
+  c('av_peasant', 'avatar', 'common', 'Peasant'),
+  c('av_maiden', 'avatar', 'common', 'Folk Maiden'),
+  c('av_skomorokh', 'avatar', 'common', 'Skomorokh'),
   c('av_babushka', 'avatar', 'rare', 'Babushka'),
-  c('av_fox', 'avatar', 'epic', 'Sly Lisa'),
+  c('av_priest', 'avatar', 'epic', 'Starets'),
+
+  // Backgrounds — rarity-tinted backdrop layered behind the avatar.
+  c('bg_common', 'background', 'common', 'Plain Parchment'),
+  c('bg_rare', 'background', 'rare', 'Sunburst'),
+  c('bg_epic', 'background', 'epic', 'Folk Roses'),
 
   // Card backs — back-of-card pattern for the deck and opponent hands.
   c('cb_geometric', 'cardBack', 'common', 'Geometric'),
@@ -29,12 +36,12 @@ export const CATALOGUE: readonly Cosmetic[] = [
   c('cb_damask', 'cardBack', 'rare', 'Damask'),
   c('cb_tsar', 'cardBack', 'epic', "Tsar's Crest"),
 
-  // Banner frames — chrome around avatar + name during table play.
-  c('bn_wood', 'banner', 'common', 'Carved Oak'),
-  c('bn_brass', 'banner', 'common', 'Brass Plate'),
-  c('bn_paper', 'banner', 'common', 'Paper Tape'),
-  c('bn_folk', 'banner', 'rare', 'Folk Embroidery'),
-  c('bn_neon', 'banner', 'epic', 'Neon Cyrillic'),
+  // Card fronts — base surface of cards (rank/suit rendered on top in code).
+  c('cf_ivory', 'cardFace', 'common', 'Ivory'),
+  c('cf_linen', 'cardFace', 'common', 'Linen'),
+  c('cf_folk_paper', 'cardFace', 'common', 'Folk Paper'),
+  c('cf_kraft', 'cardFace', 'rare', 'Kraft'),
+  c('cf_silk', 'cardFace', 'epic', 'Silk'),
 
   // Table felts — game-table background.
   c('tf_casino', 'felt', 'common', 'Casino Green'),
@@ -53,9 +60,10 @@ export const CATALOGUE: readonly Cosmetic[] = [
 
 /** Each new account starts with one common item per equipable category. */
 export const DEFAULT_UNLOCKS: EquippedCosmetics = {
-  avatar: 'av_kosmonavt',
+  avatar: 'av_peasant',
+  background: 'bg_common',
   cardBack: 'cb_geometric',
-  banner: 'bn_paper',
+  cardFace: 'cf_folk_paper',
   felt: 'tf_casino',
 };
 
@@ -69,7 +77,8 @@ export const cosmeticsByCategory = (category: Category): readonly Cosmetic[] =>
 /** All categories that can be equipped. Emotes have a wheel, not a slot. */
 export const EQUIPABLE_CATEGORIES: readonly Category[] = [
   'avatar',
+  'background',
   'cardBack',
-  'banner',
+  'cardFace',
   'felt',
 ];

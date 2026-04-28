@@ -9,8 +9,8 @@ import {
 import type { Category } from './types';
 
 describe('CATALOGUE', () => {
-  it('exposes 25 cosmetics (5 categories × 5 items)', () => {
-    expect(CATALOGUE).toHaveLength(25);
+  it('exposes 28 cosmetics (5×5 standard categories + 3 backgrounds)', () => {
+    expect(CATALOGUE).toHaveLength(28);
   });
 
   it('has unique ids', () => {
@@ -18,7 +18,7 @@ describe('CATALOGUE', () => {
     expect(ids.size).toBe(CATALOGUE.length);
   });
 
-  it.each(['avatar', 'cardBack', 'banner', 'felt', 'emote'] as const)(
+  it.each(['avatar', 'cardBack', 'cardFace', 'felt', 'emote'] as const)(
     '%s has 3 common, 1 rare, 1 epic',
     (category) => {
       const items = CATALOGUE.filter((c) => c.category === category);
@@ -28,6 +28,14 @@ describe('CATALOGUE', () => {
       expect(items.filter((c) => c.rarity === 'epic')).toHaveLength(1);
     },
   );
+
+  it('background has 1 per rarity tier (3 total)', () => {
+    const items = CATALOGUE.filter((c) => c.category === 'background');
+    expect(items).toHaveLength(3);
+    expect(items.filter((c) => c.rarity === 'common')).toHaveLength(1);
+    expect(items.filter((c) => c.rarity === 'rare')).toHaveLength(1);
+    expect(items.filter((c) => c.rarity === 'epic')).toHaveLength(1);
+  });
 
   it('id matches the sprite filename pattern', () => {
     for (const item of CATALOGUE) {
@@ -40,8 +48,9 @@ describe('DEFAULT_UNLOCKS', () => {
   it('points at real common items in the catalogue', () => {
     const slots: [keyof typeof DEFAULT_UNLOCKS, Category][] = [
       ['avatar', 'avatar'],
+      ['background', 'background'],
       ['cardBack', 'cardBack'],
-      ['banner', 'banner'],
+      ['cardFace', 'cardFace'],
       ['felt', 'felt'],
     ];
     for (const [key, category] of slots) {

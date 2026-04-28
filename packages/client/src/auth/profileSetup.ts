@@ -64,8 +64,9 @@ export const createUserProfile = async ({
   const defaults = DEFAULT_UNLOCKS;
   const defaultItemIds: readonly string[] = [
     defaults.avatar,
+    defaults.background,
     defaults.cardBack,
-    defaults.banner,
+    defaults.cardFace,
     defaults.felt,
   ];
   for (const itemId of defaultItemIds) {

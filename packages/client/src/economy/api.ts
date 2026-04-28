@@ -48,7 +48,7 @@ export type LootboxPurchaseResponse =
   | {
       readonly itemId: string;
       readonly rarity: 'common' | 'rare' | 'epic';
-      readonly category: 'avatar' | 'cardBack' | 'banner' | 'felt' | 'emote';
+      readonly category: 'avatar' | 'background' | 'cardBack' | 'cardFace' | 'felt' | 'emote';
       readonly name: string;
       readonly coins: number;
     }
@@ -71,6 +71,30 @@ export const postLootboxPurchase = async (): Promise<LootboxPurchaseResponse> =>
     throw new Error(`lootbox purchase failed: ${res.status.toString()} ${text}`);
   }
   return (await res.json()) as LootboxPurchaseResponse;
+};
+
+export interface DevGrantResponse {
+  readonly coins: number;
+  readonly xp: number;
+  readonly awarded: { coins: number; xp: number };
+}
+
+export const postDevGrant = async (
+  coins: number,
+  xp = 0,
+): Promise<DevGrantResponse> => {
+  const token = await getIdToken();
+  if (!token) throw new Error('not signed in');
+  const res = await fetch(`${HTTP_BASE_URL}/me/dev-grant`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ coins, xp }),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`dev-grant failed: ${res.status.toString()} ${text}`);
+  }
+  return (await res.json()) as DevGrantResponse;
 };
 
 export interface DailyTopupResponse {

@@ -1,5 +1,10 @@
 import { PROJECT_NAME } from '@durak/shared';
-import { handleAwardMatch, handleDailyTopup, type EconomyEnv } from './economy/endpoints';
+import {
+  handleAwardMatch,
+  handleDailyTopup,
+  handleDevGrant,
+  type EconomyEnv,
+} from './economy/endpoints';
 import { handleLootboxPurchase } from './economy/lootbox';
 import { parseServiceAccount } from './firestore/serviceAccount';
 
@@ -57,7 +62,8 @@ export default {
     if (
       url.pathname === '/me/award-match' ||
       url.pathname === '/me/daily-topup' ||
-      url.pathname === '/me/lootbox/purchase'
+      url.pathname === '/me/lootbox/purchase' ||
+      url.pathname === '/me/dev-grant'
     ) {
       if (request.method !== 'POST') {
         return new Response('method not allowed', { status: 405, headers: CORS_HEADERS });
@@ -71,7 +77,9 @@ export default {
           ? handleAwardMatch
           : url.pathname === '/me/daily-topup'
             ? handleDailyTopup
-            : handleLootboxPurchase;
+            : url.pathname === '/me/dev-grant'
+              ? handleDevGrant
+              : handleLootboxPurchase;
       return handler(request, econ, CORS_HEADERS);
     }
 

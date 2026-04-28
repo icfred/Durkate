@@ -12,7 +12,8 @@ const seededRandom = (seed: number): (() => number) => {
 describe('pickLootboxDrop', () => {
   it('drop pool excludes emotes', () => {
     expect(DROP_POOL.every((c) => c.category !== 'emote')).toBe(true);
-    expect(DROP_POOL).toHaveLength(20); // 4 categories × 5 items
+    // 4 standard categories × 5 items + 3 background tiers = 23
+    expect(DROP_POOL).toHaveLength(23);
   });
 
   it('weights sum to 100', () => {

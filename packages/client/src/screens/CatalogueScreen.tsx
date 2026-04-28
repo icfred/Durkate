@@ -17,16 +17,18 @@ interface CatalogueScreenProps {
 
 const CATEGORY_LABEL: Record<Category, string> = {
   avatar: 'Avatars',
+  background: 'Backgrounds',
   cardBack: 'Card Backs',
-  banner: 'Banner Frames',
+  cardFace: 'Card Fronts',
   felt: 'Table Felts',
   emote: 'Emotes',
 };
 
 const CATEGORY_TABS: readonly Category[] = [
   'avatar',
+  'background',
   'cardBack',
-  'banner',
+  'cardFace',
   'felt',
   'emote',
 ];
@@ -39,8 +41,9 @@ const RARITY_LABEL: Record<Rarity, string> = {
 
 const FRAME_DIMS: Record<Category, { w: number; h: number }> = {
   avatar: { w: 96, h: 96 },
+  background: { w: 96, h: 96 },
   cardBack: { w: 96, h: 134 },
-  banner: { w: 200, h: 56 },
+  cardFace: { w: 96, h: 134 },
   felt: { w: 200, h: 120 },
   emote: { w: 96, h: 96 },
 };
@@ -146,7 +149,11 @@ interface CardProps {
 function CatalogueCard({ item, state, autoFocus, onActivate }: CardProps) {
   const dims = FRAME_DIMS[item.category];
   const isAvatar = item.category === 'avatar';
-  const frameBg = 'var(--bureau-100)';
+  // Avatars composite over a per-rarity bg sprite so the rarity tier reads
+  // visually behind the figure. Other categories already carry their own art.
+  const frameBg = isAvatar
+    ? `url('/sprites/bg_${item.rarity}.png')`
+    : 'var(--bureau-100)';
 
   return (
     <button
@@ -199,10 +206,12 @@ const descriptionFor = (cat: Category): string => {
   switch (cat) {
     case 'avatar':
       return 'Character portraits worn in the player banner during table play.';
+    case 'background':
+      return 'Rarity-tinted backdrop layered behind your avatar — mix any avatar with any background.';
     case 'cardBack':
       return 'Pattern on the back of every card in the deck and opponent hands.';
-    case 'banner':
-      return 'Frame around your avatar + name during a match.';
+    case 'cardFace':
+      return 'Base surface of card fronts. Rank and suit are rendered on top.';
     case 'felt':
       return 'Table-felt background covering the play area.';
     case 'emote':

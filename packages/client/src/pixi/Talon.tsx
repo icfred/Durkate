@@ -12,6 +12,8 @@ interface TalonProps {
   readonly x: number;
   readonly y: number;
   readonly backSpriteId?: string;
+  /** cf_* sprite for the trump card's face texture (viewer-perspective). */
+  readonly frontSpriteId?: string;
 }
 
 const STACK_OFFSET = 2;
@@ -19,7 +21,7 @@ const STACK_DEPTH = 4;
 // Negative = trump tucked behind right edge of deck.
 const TRUMP_OVERLAP = 14;
 
-export function Talon({ count, trumpCard, x, y, backSpriteId }: TalonProps) {
+export function Talon({ count, trumpCard, x, y, backSpriteId, frontSpriteId }: TalonProps) {
   const trumpRef = useRef<Container>(null);
   useGsapPulse(trumpRef, {
     minAlpha: 0.85,
@@ -48,7 +50,7 @@ export function Talon({ count, trumpCard, x, y, backSpriteId }: TalonProps) {
           angle={90}
           pivot={{ x: CARD_WIDTH / 2, y: CARD_HEIGHT / 2 }}
         >
-          <Card card={trumpCard} x={0} y={0} trump />
+          <Card card={trumpCard} x={0} y={0} trump {...(frontSpriteId && { frontSpriteId })} />
         </pixiContainer>
       )}
       {Array.from({ length: stackHeight }).map((_, i) => (
