@@ -1,136 +1,130 @@
-# Parallel agents — ownership + workflow
+# Durak — Agent workflow
 
-Three Claude Code agents work on this repo in parallel: **game**, **menus**, **sfx**. This file is the source of truth for who owns what and how to avoid collisions. **Read this on every session start.**
+This file is the source of truth for how parallel agents work on this repo. **Read it on every session start.** Vendor-neutral (Claude, Codex, Cursor, etc.).
 
-The default project rule is "solo workflow, commit direct to main." That stays true for *single-agent* sessions. With multiple agents in parallel, **AGENTS.md supersedes** that rule: each agent works on its own git worktree + branch, and the human user merges to main between chunks.
+The project workflow is **ticket-driven, worktree-isolated**. The tracker (`tracker/`) is the single source of truth for what's in flight, claimed, and done. The PRD (`PRD.md`) is the spec. `ARCHITECTURE.md` is the binding module map.
 
----
-
-## Ownership map
-
-A file is owned by exactly one agent. Touching another agent's file requires coordination (the human merges your branch first, then the other agent rebases).
-
-### Game agent
-
-In-game rendering, rules engine, match flow.
-
-```
-packages/client/src/pixi/*
-packages/client/src/screens/GameTable.tsx
-packages/client/src/screens/PracticeScreen.tsx
-packages/client/src/screens/NetworkedGameScreen.tsx
-packages/client/src/game/*
-packages/client/src/hooks/useGameInput.ts
-packages/client/src/hooks/useWindowSize.ts
-packages/client/src/hooks/useGsap.ts
-packages/client/src/hooks/usePulseAlpha.ts
-packages/client/src/ui/PlayerBanner.tsx
-packages/client/src/ui/AvatarEffects.tsx
-packages/client/src/ui/HudPrompt.tsx
-packages/client/src/ui/EndScreen.tsx
-packages/client/src/ui/ActionStamp.tsx
-packages/shared/src/rules/*
-packages/shared/src/state/*
-packages/server/src/match-room.ts
-packages/server/src/lobby-registry.ts
-```
-
-### Menus agent
-
-Out-of-game UI — landing, auth, wardrobe, lootbox, top-bar chrome, currency UX.
-
-```
-packages/client/src/screens/MenuScreen.tsx
-packages/client/src/screens/AuthFlow.tsx
-packages/client/src/screens/CatalogueScreen.tsx
-packages/client/src/screens/LootboxScreen.tsx
-packages/client/src/auth/AuthFlow*
-packages/client/src/auth/AuthProvider.tsx
-packages/client/src/ui/RankBadge.tsx
-packages/client/src/ui/EarningsToast.tsx
-packages/client/src/ui/ds/*
-packages/client/src/ui/FontGate.tsx
-packages/client/src/cosmetics/useInventory.ts
-packages/client/src/economy/api.ts (UX side; new endpoints by game agent)
-```
-
-### SFX agent
-
-Audio bus, sfx synth/playback.
-
-```
-packages/client/src/audio/*
-```
-
-SFX agent may also add a single `sfx('foo')` call-site line inside game or menu files, but **only that line**. Anything deeper (refactor, control flow change in those files) is the owning agent's job.
+This document supersedes the previous role-based ownership scheme (game / menus / sfx). Ownership is now per-ticket, declared in the ticket's `files.edit` frontmatter, not per-agent.
 
 ---
 
-## Hot zones — coordinate before editing
+## Read on session start, in this order
 
-These files are touched by multiple agents historically. **Whoever needs to edit them does it in a focused commit and merges first; others rebase before continuing.**
-
-- **`packages/client/src/App.tsx`** — top-level route table + provider stack. Adding a screen, provider, or root-level hook lives here.
-- **`packages/client/src/main.tsx`** — bootstrap (sfx bus init lives here today).
-- **`packages/client/src/index.css`** — global styles.
-- **`packages/shared/src/cosmetics/*`** — schema changes affect all three agents. **Game agent owns this**; others propose changes via human.
-- **`packages/client/src/auth/useUserProfile.ts`** — schema-adjacent. **Game agent owns** (it parses cosmetic state).
-- **`firestore.rules`** — **Game agent owns**.
-- **`packages/server/src/index.ts`** — request routing. Whoever adds an endpoint commits + merges before others build on it.
-- **`packages/server/src/economy/endpoints.ts`** — economy logic. **Game agent owns** until split.
-- **`AGENTS.md`** — this file. Updates require human approval.
+1. `PRD.md` — product spec, foundation milestone definition (§2), module map (§3), agent workflow (§5).
+2. `ARCHITECTURE.md` — module map and import-direction rules (machine-readable).
+3. `tracker/INDEX.md` — current state.
+4. `tracker/milestones/<active>.md` — current milestone goal and ticket list.
+5. `tracker/tickets/<active-tickets>.md` — what's in flight.
 
 ---
 
-## Workflow per agent
+## Ticket lifecycle
 
-1. **Session start**: `git fetch origin && git checkout main && git pull --rebase origin main`.
-2. **Spin up a worktree** off main:
+Every parallelizable unit of work is a ticket file at `tracker/tickets/Tnnnn-slug.md`.
+
+Status transitions are **frontmatter edits only** — never move file paths:
+
+- `backlog` → drafted, not started.
+- `active` → in flight on a worktree.
+- `done` → acceptance met, merged to main.
+- `abandoned` → cancelled with a one-line reason in the body.
+
+When you start work on a ticket: change `status: active`, commit the change.
+When you finish: verify acceptance, change `status: done`, update `tracker/INDEX.md`, commit.
+
+---
+
+## File ownership claims
+
+Every ticket frontmatter declares:
+
+- `files.edit` — paths the ticket may write to (claimed).
+- `files.read` — paths the ticket reads but does not modify.
+
+If two tickets in `active` status both list the same path under `files.edit`, parallelizing them is unsafe. The `pnpm tracker:check` script flags this and exits non-zero.
+
+### Sequential-only files
+
+Some files are too cross-cutting for parallelism even with claims. Edits to these are one-at-a-time:
+
+- `packages/shared/actions.ts`
+- `packages/shared/wire.ts`
+- `packages/client/events/registry.ts`
+- `packages/client/store/types.ts`
+- `pnpm-workspace.yaml`, root `package.json`, `tsconfig.*.json`, `vite.config.ts`, `wrangler.toml`
+- `AGENTS.md`, `CLAUDE.md`, `PRD.md`, `ARCHITECTURE.md`, `tracker/README.md`
+
+A ticket touching one of these blocks parallel work on the affected package until it merges.
+
+---
+
+## Parallel-agent dispatch protocol
+
+Before spawning N agents in parallel:
+
+1. Each task has its own ticket file in `tracker/tickets/`, status `backlog` or `active`.
+2. Run `pnpm tracker:check`. Exit code 0 = safe.
+3. Each agent gets its own git worktree:
+   ```sh
+   git worktree add /tmp/durak-<ticket-id> -b ticket/<ticket-id>
    ```
-   git worktree add /tmp/durak-<role>-<task> -b <role>/<task>
-   cd /tmp/durak-<role>-<task>
-   pnpm install
-   ```
-3. **Edit only your owned files** (or hot-zone files after announcing).
-4. **Commit small, focused chunks** — subject line + 2–3 line body, no AI attribution.
-5. **Push the branch** when a chunk is done; ask the human to merge to main.
-6. **After human merges**: cleanup with `git worktree remove /tmp/durak-<role>-<task>`.
+4. Each agent's prompt references its ticket file by path: "Read `tracker/tickets/Tnnnn-*.md` and complete the acceptance criteria. Update the ticket status to `done` on completion. Do not edit any file outside `files.edit`."
+5. Agent commits to its worktree branch only. Does not touch other agents' branches or main.
+
+After agents complete:
+
+1. Read each branch's diff.
+2. Fast-forward merge to main, in any order (no overlap = no merge conflicts).
+3. Delete the worktree and the branch.
+4. Verify ticket statuses are `done`.
+5. Update `tracker/INDEX.md` to reflect.
 
 ---
 
-## Commit conventions (mirrors existing repo style)
+## Solo workflow (single agent)
+
+For single-agent sessions, parallelism rules don't apply but the tracker still does:
+
+- Pick a ticket, flip to `active`, commit.
+- Work on main. No worktree needed.
+- Verify acceptance, flip to `done`, update INDEX.md, commit.
+- No PR, no review ceremony.
+
+The tracker discipline is what replaces PR review in solo mode.
+
+---
+
+## Commit conventions
 
 - Subject ≤ 60 chars, lowercase, imperative.
 - Body 2–3 lines, focuses on *why* not *what*.
-- No "Co-Authored-By: Claude" lines.
-- No PR template boilerplate.
+- **No "Co-Authored-By: Claude" lines.**
+- **No PR template boilerplate.**
 
 Examples:
+
 ```
-game: render opponent face-down hand strip at top of table
-menus: redesign wardrobe filter chips to use ds tokens
-sfx: lower bita stamp volume by 30% to balance with hud
+tracker: bootstrap directory + check script + initial milestones
+
+T0001 acceptance met. Sets up the convention used by every subsequent ticket.
 ```
 
----
+```
+engine: implement throw-in legality + tests
 
-## Communication between agents
-
-Agents don't talk to each other directly. The human is the message bus:
-
-- If you need a change in another agent's domain, **describe the requirement and stop**. The human routes it.
-- If you discover a bug in another agent's code, **note it but don't fix it**. The human routes the fix.
-- If you need a new shared type / cosmetic / endpoint, ask the human; the game agent typically owns the schema.
+T0011 acceptance. Throw-ins follow PRD §6.3 — defender hand size cap, 6-card cap.
+```
 
 ---
 
 ## Don't
 
-- Don't `git stash pop` against another agent's working tree.
-- Don't rebase another agent's branch.
-- Don't edit `AGENTS.md` without human approval.
+- Don't open PRs unless explicitly asked.
+- Don't edit a file claimed by another `active` ticket.
+- Don't edit `AGENTS.md`, `CLAUDE.md`, `PRD.md`, or `ARCHITECTURE.md` without a ticket explicitly scoped to it.
+- Don't migrate ticket files between directories — status is frontmatter only.
 - Don't add `Co-Authored-By: Claude` to commits.
-- Don't open PRs unless the human asks.
+- Don't skip `pnpm tracker:check` before parallel dispatch.
 
 ---
 

@@ -19,7 +19,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "sprites:compose": "tsx tools/sprites/compose.ts"
+    "sprites:compose": "tsx tools/sprites/compose.ts",
+    "tracker:check": "tsx tracker/check.ts"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
