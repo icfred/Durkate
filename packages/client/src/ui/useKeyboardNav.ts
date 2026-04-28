@@ -91,55 +91,60 @@ const arrowFromKey = (k: string): Dir | null => {
   }
 };
 
-interface Point {
-  readonly x: number;
-  readonly y: number;
-}
-
-const center = (el: HTMLElement): Point => {
-  const r = el.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-};
-
+/**
+ * Pick the visually-nearest focusable in the requested direction.
+ *
+ * Direction filter uses rect EDGES, not centers — a candidate must be
+ * strictly past the source's edge (with a 2px tolerance) so that items in
+ * the same row/column are excluded even when CSS transforms (e.g. a
+ * focused tab's translateY) shift centers by a few pixels. Centers are
+ * still used for the score so we prefer items roughly aligned with the
+ * source on the cross axis.
+ */
 const pickNeighbor = (
   current: HTMLElement | null,
   all: HTMLElement[],
   dir: Dir,
 ): HTMLElement | null => {
   if (!current) return all[0] ?? null;
-  const cur = center(current);
+  const src = current.getBoundingClientRect();
+  const srcCx = src.left + src.width / 2;
+  const srcCy = src.top + src.height / 2;
   let best: HTMLElement | null = null;
   let bestScore = Infinity;
+  const TOL = 2;
+
   for (const el of all) {
     if (el === current) continue;
-    const r = center(el);
-    const dx = r.x - cur.x;
-    const dy = r.y - cur.y;
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
     let primary: number;
     let cross: number;
     switch (dir) {
       case 'left':
-        if (dx >= -1) continue;
-        primary = -dx;
-        cross = Math.abs(dy);
+        if (r.right > src.left - TOL) continue;
+        primary = src.left - r.right;
+        cross = Math.abs(cy - srcCy);
         break;
       case 'right':
-        if (dx <= 1) continue;
-        primary = dx;
-        cross = Math.abs(dy);
+        if (r.left < src.right + TOL) continue;
+        primary = r.left - src.right;
+        cross = Math.abs(cy - srcCy);
         break;
       case 'up':
-        if (dy >= -1) continue;
-        primary = -dy;
-        cross = Math.abs(dx);
+        if (r.bottom > src.top - TOL) continue;
+        primary = src.top - r.bottom;
+        cross = Math.abs(cx - srcCx);
         break;
       case 'down':
-        if (dy <= 1) continue;
-        primary = dy;
-        cross = Math.abs(dx);
+        if (r.top < src.bottom + TOL) continue;
+        primary = r.top - src.bottom;
+        cross = Math.abs(cx - srcCx);
         break;
     }
-    // Heavily penalize off-axis distance so we prefer items in the same row/column.
+    // Heavily penalize off-axis distance so we prefer items roughly aligned
+    // on the cross axis (same column for up/down, same row for left/right).
     const score = primary + cross * 2;
     if (score < bestScore) {
       bestScore = score;
