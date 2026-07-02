@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "asset-pipeline"
+version = "0.1.0"
+description = "Scrape museum/CC0 art and turn it into pixelated game assets for Durak."
+requires-python = ">=3.11"
+dependencies = [
+    "httpx[http2]>=0.27",
+    "tenacity>=8.2",
+    "pillow>=10.3",
+    "numpy>=1.26",
+    "typer>=0.12",
+    "rich>=13.7",
+]
+
+[project.optional-dependencies]
+bg = ["rembg[cpu]>=2.0"]
+
+[project.scripts]
+asset-pipeline = "asset_pipeline.__main__:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/asset_pipeline"]
