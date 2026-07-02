@@ -3,14 +3,14 @@ import {
   CARD_BACKGROUNDS,
   COLORWAYS,
   decode,
-  defaultTunables,
+  encode,
   type Finish,
+  isValidCode,
   PATTERN_NAMES,
-  rollCode,
+  rollSpec,
   type SkinAssets,
   SkinnedCard,
   type SkinSpec,
-  type Tunables,
 } from "@durak/skins-spike";
 import {
   Button,
@@ -42,6 +42,7 @@ import {
   type Ticker,
   type TickerCallback,
 } from "pixi.js";
+import { playSfx, revealClipFor } from "../audio/index.js";
 import { CARD_H, CARD_W, CardView } from "../cards/CardView.js";
 import {
   buildCardName,
@@ -67,8 +68,10 @@ const REVERT_DELAY_MS = 1600;
 // Banner is a single-line panel matching the BACK button height so the
 // two read as one row above the tuner.
 const BANNER_HEIGHT = 48;
-// Snappy roll-reveal animation duration. Short on purpose — rolling
-// many cards in succession should feel rapid, not cinematic.
+// Roll plays in two beats: an anticipation shake (with drum-roll SFX)
+// followed by a flip-reveal. Total ~840 ms feels snappy enough to
+// chain rolls without making any single roll feel cheap.
+const ROLL_ANTICIPATION_MS = 480;
 const ROLL_REVEAL_MS = 360;
 
 const PANEL_WIDTH = 380;
@@ -143,13 +146,12 @@ export class SkinTunerScreen extends Container implements Screen {
   private readonly tickCallback: TickerCallback<unknown>;
   private readonly scrollMask: Graphics;
   private readonly pulls: Pull[] = [];
-  private spec: SkinSpec = decode("000000000000");
-  private tunables: Tunables = cloneTunables(defaultTunables);
+  private spec: SkinSpec;
   // Skin is always applied — the master toggle was dropped because the
   // per-axis sub-toggles below give the same per-layer isolation.
   private axes: TunerAxes = { pattern: true, tint: true, finish: true };
   private readonly axisChips: { key: keyof TunerAxes; chip: ToggleChip }[] = [];
-  private code = "000000000000";
+  private code: string;
   private rngState = Math.floor(Math.random() * 0xffffffff) >>> 0 || 1;
   private contentHeight = 0;
   private maskHeight = 0;
@@ -193,9 +195,15 @@ export class SkinTunerScreen extends Container implements Screen {
     this.ticker = options.ticker;
     this.assets = options.assets;
 
-    if (options.initialCode && /^[0-9a-fA-F]{12}$/.test(options.initialCode)) {
+    // Seed the screen with a uniformly-random spec so the first frame
+    // shows a plausible card before the user has interacted; if a code
+    // was supplied via deep-link we decode it instead.
+    if (options.initialCode && isValidCode(options.initialCode)) {
       this.code = options.initialCode;
       this.spec = decode(this.code);
+    } else {
+      this.spec = rollSpec(this.nextRand);
+      this.code = encode(this.spec);
     }
 
     this.panel = new Panel({ width: PANEL_WIDTH, height: 980 });
@@ -460,30 +468,20 @@ export class SkinTunerScreen extends Container implements Screen {
     root.add(title);
     root.add(this.codeText);
 
-    // Two paired action buttons (ROLL / RESET). Half the row each so
-    // they're visually parallel and the eye doesn't read them as a
-    // mini-list of options. Sized exactly to ROW_WIDTH so they line up
-    // with the section content below.
-    const actionGap = spacing.xs;
-    const actionWidth = Math.floor((ROW_WIDTH - actionGap) / 2);
-    const actions = new Stack({ direction: "horizontal", gap: actionGap });
-    actions.add(
-      new Button({
-        label: "ROLL CODE",
-        width: actionWidth,
-        height: 28,
-        onActivate: () => this.runRoll(),
-      }),
-    );
-    actions.add(
-      new Button({
-        label: "RESET",
-        width: actionWidth,
-        height: 28,
-        onActivate: () => this.resetTunables(),
-      }),
-    );
-    root.add(actions);
+    // Cosmetics-as-code: every dial below writes straight back through
+    // the code, and R rolls a new one. No "reset" — the code IS the
+    // identity, so to start over you roll again.
+    const rollHint = new Text({
+      text: "PRESS R TO ROLL",
+      style: {
+        fontFamily: typography.family,
+        fontSize: typography.size.sm,
+        fontWeight: typography.weight.bold,
+        fill: color.textMuted,
+        letterSpacing: typography.letterSpacing.stamp,
+      },
+    });
+    root.add(rollHint);
 
     // AXES — three sub-toggles for the individual layers. Always
     // active; the master "ENABLE SKIN" toggle was dropped since the
@@ -569,29 +567,13 @@ export class SkinTunerScreen extends Container implements Screen {
             min: 0,
             max: 1,
             step: 0.01,
-            read: () => this.tunables.pattern.overlayAlpha,
+            read: () => this.spec.pattern.overlayAlpha,
             write: (v) => {
-              this.tunables = {
-                ...this.tunables,
-                pattern: { ...this.tunables.pattern, overlayAlpha: v },
+              this.spec = {
+                ...this.spec,
+                pattern: { ...this.spec.pattern, overlayAlpha: v },
               };
-              this.card.setTunables(this.tunables);
-            },
-          }),
-        )
-        .add(
-          this.numberRow("TILE SIZE", {
-            min: 8,
-            max: 64,
-            step: 1,
-            format: (v) => `${Math.round(v)}`,
-            read: () => this.tunables.pattern.tileSize,
-            write: (v) => {
-              this.tunables = {
-                ...this.tunables,
-                pattern: { ...this.tunables.pattern, tileSize: v },
-              };
-              this.card.setTunables(this.tunables);
+              this.applyAll();
             },
           }),
         ),
@@ -702,13 +684,10 @@ export class SkinTunerScreen extends Container implements Screen {
             min: 1,
             max: 8,
             step: 0.5,
-            read: () => this.tunables.foil.cellSize,
+            read: () => this.spec.cellSize,
             write: (v) => {
-              this.tunables = {
-                ...this.tunables,
-                foil: { ...this.tunables.foil, cellSize: v },
-              };
-              this.card.setTunables(this.tunables);
+              this.spec = { ...this.spec, cellSize: v };
+              this.applyAll();
             },
           }),
         )
@@ -717,13 +696,10 @@ export class SkinTunerScreen extends Container implements Screen {
             min: 0,
             max: 1,
             step: 0.01,
-            read: () => this.tunables.foil.coverageBias,
+            read: () => this.spec.coverageBias,
             write: (v) => {
-              this.tunables = {
-                ...this.tunables,
-                foil: { ...this.tunables.foil, coverageBias: v },
-              };
-              this.card.setTunables(this.tunables);
+              this.spec = { ...this.spec, coverageBias: v };
+              this.applyAll();
             },
           }),
         )
@@ -732,13 +708,10 @@ export class SkinTunerScreen extends Container implements Screen {
             min: 0,
             max: 1.5,
             step: 0.01,
-            read: () => this.tunables.foil.depth,
+            read: () => this.spec.depth,
             write: (v) => {
-              this.tunables = {
-                ...this.tunables,
-                foil: { ...this.tunables.foil, depth: v },
-              };
-              this.card.setTunables(this.tunables);
+              this.spec = { ...this.spec, depth: v };
+              this.applyAll();
             },
           }),
         ),
@@ -752,10 +725,10 @@ export class SkinTunerScreen extends Container implements Screen {
           min: 0,
           max: 1,
           step: 0.01,
-          read: () => this.tunables.wear,
+          read: () => this.spec.wear,
           write: (v) => {
-            this.tunables = { ...this.tunables, wear: v };
-            this.card.setTunables(this.tunables);
+            this.spec = { ...this.spec, wear: v };
+            this.applyAll();
           },
         }),
       ),
@@ -906,27 +879,39 @@ export class SkinTunerScreen extends Container implements Screen {
     this.cancelAnim();
     if (!this.rollAnimEnabled) {
       this.rollNewCode();
+      playSfx(revealClipFor(buildCardName(this.spec).grade));
       return;
     }
-    // Hide the name for the duration of the reveal. The pop-in on
-    // completion makes the new descriptor read as a discrete event
-    // rather than a continuous text update.
+    // Two beats: shake under a drum-roll, then flip-reveal. The new
+    // spec lands at the flip midpoint so the front face of the flip
+    // shows the rolled card. The grade stinger fires at the same beat
+    // — by the time the card finishes settling the listener has
+    // already heard which tier it landed on.
     this.suppressNameText = true;
     this.bannerGradeWord.text = "";
     this.bannerNameRest.text = "ROLLING…";
     this.bannerNameRest.style.fill = color.textMuted;
     this.relayoutBannerName();
-    this.activeAnim = flipReveal({
+    playSfx("drumRoll");
+    this.activeAnim = shakeCard({
       target: this.card,
       ticker: this.ticker,
-      durationMs: this.animDuration(ROLL_REVEAL_MS),
-      // Mid-flip we swap to the new spec — the user only sees the
-      // reveal once the second half of the flip plays.
-      onMidpoint: () => this.rollNewCode(),
+      durationMs: this.animDuration(ROLL_ANTICIPATION_MS),
       onComplete: () => {
-        this.suppressNameText = false;
-        this.refreshName();
-        this.finishAnim();
+        this.activeAnim = flipReveal({
+          target: this.card,
+          ticker: this.ticker,
+          durationMs: this.animDuration(ROLL_REVEAL_MS),
+          onMidpoint: () => {
+            this.rollNewCode();
+            playSfx(revealClipFor(buildCardName(this.spec).grade));
+          },
+          onComplete: () => {
+            this.suppressNameText = false;
+            this.refreshName();
+            this.finishAnim();
+          },
+        });
       },
     });
   }
@@ -1033,72 +1018,43 @@ export class SkinTunerScreen extends Container implements Screen {
   }
 
   private rollNewCode(): void {
-    // Code is still rolled via the spike's RNG so the displayed string
-    // stays meaningful, but we override every interesting field with a
-    // weighted sample so the rolling actually feels different to the
-    // user. The tuner deviates from "code → spec" purity in service of
-    // a better roll experience.
-    this.code = rollCode(this.nextRand);
-    const baseSpec = decode(this.code);
+    // Every axis is part of the code, so rolling = sampling a full
+    // spec and encoding it. Pattern and finish stay weighted (some
+    // patterns / finishes feel rarer than others); continuous values
+    // use a triangular distribution so the centre of each range is
+    // most common, extremes are scarce.
     const patternIdx = this.weightedIndex(PATTERN_ROLL_WEIGHTS);
     const finishIdx = this.weightedIndex(FINISH_ROLL_WEIGHTS);
     const finish = FINISH_ORDER[finishIdx] ?? "matte";
-
     this.spec = {
-      ...baseSpec,
       pattern: {
-        ...baseSpec.pattern,
         index: patternIdx,
-        // Triangular bias on scale so MEDIUM is most common.
+        offsetX: this.nextRand(),
+        offsetY: this.nextRand(),
         scale: 0.5 + this.bellRoll() * 2.5,
+        overlayAlpha: 0.6 + this.bellRoll() * 0.4,
       },
+      cardBackground: Math.floor(this.nextRand() * CARD_BACKGROUNDS.length),
+      colorway: Math.floor(this.nextRand() * COLORWAYS.length),
       tint: {
-        // Hue is uniform — no "rare" colour direction.
         hue: this.nextRand() * 2 - 1,
-        // Saturation triangular over 0..2 → DECENT/STRONG bands centre.
         saturation: this.bellRoll() * 2,
-        // Brightness centres on 1.0 with mild spread.
         brightness: 0.7 + this.bellRoll() * 0.6,
       },
       finish,
-    };
-    this.codeText.text = this.code;
-
-    this.tunables = {
-      ...this.tunables,
-      pattern: {
-        ...this.tunables.pattern,
-        overlayAlpha: 0.6 + this.bellRoll() * 0.4,
-        tileSize: 16 + Math.round(this.bellRoll() * 32),
-      },
-      foil: {
-        ...this.tunables.foil,
-        // Strength triangular over full 0..1 — extremes (WELL,
-        // MASTERLY) are rare; SUPERIORALLY/EXCEPTIONALLY common.
-        metalStrength: this.bellRoll(),
-        holographicStrength: this.bellRoll(),
-        cellSize: 1 + Math.round(this.bellRoll() * 7),
-        coverageBias: this.bellRoll(),
-        depth: 0.4 + this.bellRoll() * 0.8,
-      },
-      // Float — triangular peak at 0.5 means most rolls land in the
-      // BS bucket by raw value, but combined with the explicit
-      // bucket bias the perceived split skews toward FT (mid).
+      finishStrength: this.bellRoll(),
+      cellSize: 1 + Math.round(this.bellRoll() * 7),
+      coverageBias: this.bellRoll(),
+      depth: 0.4 + this.bellRoll() * 0.8,
       wear: this.bellRoll(),
     };
-
     this.applyAll();
-    for (const pull of this.pulls) pull();
-  }
-
-  private resetTunables(): void {
-    this.tunables = cloneTunables(defaultTunables);
-    this.card.setTunables(this.tunables);
-    for (const pull of this.pulls) pull();
   }
 
   private applyAll(): void {
-    this.card.setTunables(this.tunables);
+    this.code = encode(this.spec);
+    this.codeText.text = this.code;
+    this.syncUrl();
     this.card.applySkin(this.spec, this.axes);
     // Front face (revealed by FLIP / DEAL) tracks the current BODY
     // colourway so the front looks like the same card stock as the
@@ -1106,44 +1062,37 @@ export class SkinTunerScreen extends Container implements Screen {
     const bodyColor =
       CARD_BACKGROUNDS[this.spec.cardBackground]?.color ?? CARD_BACKGROUNDS[0]?.color ?? 0xefebd9;
     this.cardFront.setSurface(bodyColor);
-    // Pull every control's displayed value back from the current spec /
-    // tunables. Most pulls are no-ops (value unchanged → no redraw),
-    // but cross-field dependencies (e.g. STRENGTH reads from a
-    // different tunable depending on FINISH) need this to stay in sync.
+    // Pull every control's displayed value back from the current spec.
+    // Most pulls are no-ops (value unchanged → no redraw); needed for
+    // programmatic state changes (rolling) and quantisation rounding.
     for (const pull of this.pulls) pull();
     this.refreshName();
   }
 
+  private syncUrl(): void {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("code") === this.code) return;
+    params.set("code", this.code);
+    const next = `${window.location.pathname}?${params.toString()}${window.location.hash}`;
+    window.history.replaceState({}, "", next);
+  }
+
   private readFinishStrength(): number {
-    const finish = this.spec.finish;
-    if (finish === "holographic") return this.tunables.foil.holographicStrength;
-    if (finish === "matte") return 0;
-    return this.tunables.foil.metalStrength;
+    return this.spec.finish === "matte" ? 0 : this.spec.finishStrength;
   }
 
   private writeFinishStrength(v: number): void {
-    const finish = this.spec.finish;
-    if (finish === "matte") return;
-    if (finish === "holographic") {
-      this.tunables = {
-        ...this.tunables,
-        foil: { ...this.tunables.foil, holographicStrength: v },
-      };
-    } else {
-      this.tunables = {
-        ...this.tunables,
-        foil: { ...this.tunables.foil, metalStrength: v },
-      };
-    }
-    this.card.setTunables(this.tunables);
-    this.refreshName();
+    if (this.spec.finish === "matte") return;
+    this.spec = { ...this.spec, finishStrength: v };
+    this.applyAll();
   }
 
   private currentName: CardName | null = null;
 
   private refreshName(): void {
     if (!this.bannerGradeWord || !this.bannerNameRest) return;
-    const name = buildCardName(this.spec, this.tunables);
+    const name = buildCardName(this.spec);
     this.currentName = name;
     if (this.suppressNameText) return;
     this.bannerGradeWord.text = name.grade;
@@ -1173,7 +1122,7 @@ export class SkinTunerScreen extends Container implements Screen {
 
   private showNameTooltip(): void {
     if (this.tooltip) return;
-    const name = this.currentName ?? buildCardName(this.spec, this.tunables);
+    const name = this.currentName ?? buildCardName(this.spec);
     const tooltip = new Container();
     tooltip.eventMode = "none";
     const bg = new Graphics();
@@ -1281,20 +1230,4 @@ export class SkinTunerScreen extends Container implements Screen {
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
-}
-
-function cloneTunables(t: Tunables): Tunables {
-  return {
-    cardWidth: t.cardWidth,
-    cardHeight: t.cardHeight,
-    pattern: { ...t.pattern },
-    spec: {
-      patternScale: [...t.spec.patternScale] as [number, number],
-      hue: [...t.spec.hue] as [number, number],
-      saturation: [...t.spec.saturation] as [number, number],
-      brightness: [...t.spec.brightness] as [number, number],
-    },
-    foil: { ...t.foil },
-    wear: t.wear,
-  };
 }

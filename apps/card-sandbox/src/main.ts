@@ -4,6 +4,7 @@ import "@fontsource/jetbrains-mono/700.css";
 import { loadSkinAssets } from "@durak/skins-spike";
 import { color, mountSiteBanner, typography } from "@durak/ui";
 import { Application, Container } from "pixi.js";
+import { installAudioGestureUnlock } from "./audio/index.js";
 import { AnimSandboxScreen } from "./screens/AnimSandboxScreen.js";
 import { HelpModal } from "./screens/HelpModal.js";
 import { SkinSandboxScreen } from "./screens/SkinSandboxScreen.js";
@@ -32,6 +33,7 @@ function navigateTo(screen: ScreenName, code?: string): void {
 }
 
 mountSiteBanner({ crumb: "SANDBOX" });
+installAudioGestureUnlock();
 
 const mountId = "app";
 const mount = document.getElementById(mountId);

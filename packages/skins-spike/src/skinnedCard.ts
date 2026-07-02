@@ -4,7 +4,6 @@ import { createFoilMesh, type FoilMeshController } from "./renderers/foilMesh.js
 import { createPatternMesh, type PatternMeshController } from "./renderers/patternMesh.js";
 import type { Finish, SkinSpec } from "./spec.js";
 import { PATTERN_TILE, type SkinAssets } from "./textures.js";
-import { defaultTunables, type Tunables } from "./tunables.js";
 
 export interface Axes {
   pattern: boolean;
@@ -29,18 +28,8 @@ export interface SkinnedCardOptions {
  * Mesh layered on top via screen blend (foil/chrome/holographic finish),
  * and a tint ColorMatrix filter applied to the whole skin target.
  *
- * Both meshes run their shaders in mesh-local space, so the pattern's tile
- * UVs and the foil's pixel grid both shear with the card's perspective
- * during a tilt drag.
- *
- * There is no "motion" axis. All animation is driven by the card's tilt:
- * rotating the card rotates the surface normal (highlights slide across
- * the bumps, Fresnel rim glows on grazing edges, foil/holo rainbow rolls
- * with the angle). Cards are perfectly static at rest, the way real
- * shiny cards are — they only come alive when you turn them.
- *
- * `applySkin(null)` removes all effects so the wrapper renders identically
- * to a bare base.
+ * Every cosmetic axis lives on SkinSpec — there is no parallel tunables
+ * path. Pass `null` to render the bare base.
  */
 export class SkinnedCard extends Container {
   readonly base: Container;
@@ -53,7 +42,6 @@ export class SkinnedCard extends Container {
   private readonly baseHeight: number;
   private spec: SkinSpec | null = null;
   private axes: Axes = { ...ALL_AXES };
-  private tunables: Tunables = defaultTunables;
   private currentBundleIndex = -1;
 
   constructor(options: SkinnedCardOptions) {
@@ -87,38 +75,16 @@ export class SkinnedCard extends Container {
     this.skinTarget.addChild(this.foilCtrl.view);
 
     this.tintFilter = new ColorMatrixFilter();
-    this.applyFoilTunables();
 
-    // Sync each mesh's own groupAlpha (Pixi v8's accumulated worldAlpha)
-    // into its uAlpha uniform every render tick. Pixi only auto-
-    // multiplies alpha for batched/standard mesh materials; custom
-    // GlPrograms have to thread it manually. Reading the mesh's own
-    // groupAlpha (rather than SkinnedCard's) captures alpha set on
-    // intermediate ancestors — e.g. CardView.alpha = 0.45 for illegal
-    // cards — so the pattern + foil overlays fade in lockstep with the
-    // bare CardView underneath.
+    // Sync each mesh's own groupAlpha into its uAlpha uniform every
+    // render tick — Pixi only auto-multiplies alpha for batched
+    // materials, custom GlPrograms have to thread it manually.
     this.patternCtrl.view.onRender = () => {
       this.patternCtrl.setAlpha(this.patternCtrl.view.groupAlpha);
     };
     this.foilCtrl.view.onRender = () => {
       this.foilCtrl.setAlpha(this.foilCtrl.view.groupAlpha);
     };
-  }
-
-  setTunables(tunables: Tunables): void {
-    this.tunables = tunables;
-    this.applyFoilTunables();
-    if (this.spec) this.applySkin(this.spec, this.axes);
-  }
-
-  private applyFoilTunables(): void {
-    this.foilCtrl.setTunables({
-      metalStrength: this.tunables.foil.metalStrength,
-      holoStrength: this.tunables.foil.holographicStrength,
-      coverageBias: this.tunables.foil.coverageBias,
-    });
-    const cell = Math.max(1, this.tunables.foil.cellSize);
-    this.foilCtrl.setPixelGrid(this.baseWidth / cell, this.baseHeight / cell);
   }
 
   applySkin(spec: SkinSpec | null, axes: Axes = ALL_AXES): void {
@@ -133,6 +99,8 @@ export class SkinnedCard extends Container {
       return;
     }
 
+    this.applyFoilTunables(spec);
+
     const idx = spec.pattern.index % this.assets.patterns.length;
     const bundle = this.assets.patterns[idx] ?? this.assets.patterns[0];
     if (bundle && idx !== this.currentBundleIndex) {
@@ -141,17 +109,10 @@ export class SkinnedCard extends Container {
       this.currentBundleIndex = idx;
     }
 
-    // Colorway: applied every applySkin since spec.colorway can change
-    // independently of the pattern shape. setColorway just rewrites the
-    // palette uniform — cheap.
     const cwIdx = spec.colorway % this.assets.colorways.length;
     const colorway = this.assets.colorways[cwIdx] ?? this.assets.colorways[0];
     if (colorway) this.patternCtrl.setColorway(colorway.palette);
 
-    // Card background: the muted body colour for region 0/1 (the
-    // dominant area of every pattern) plus the wear stock. Independent
-    // of colorway so a noir-cyber and a linen-cyber card look very
-    // different.
     const bgIdx = spec.cardBackground % this.assets.cardBackgrounds.length;
     const bg = this.assets.cardBackgrounds[bgIdx] ?? this.assets.cardBackgrounds[0];
     if (bg) this.patternCtrl.setCardBackground(bg.color);
@@ -171,11 +132,6 @@ export class SkinnedCard extends Container {
       this.foilCtrl.view.visible = false;
     }
 
-    // Tint applies ONLY to the pattern mesh — never to the foil. Real
-    // gold and silver foil stay gold and silver regardless of how the
-    // underlying pattern is hue-shifted; tinting them too would turn
-    // a "gold foil" finish into "blue foil" depending on the spec's
-    // hue setting, which reads as a bug.
     if (axes.tint) {
       this.tintFilter.reset();
       this.tintFilter.hue(spec.tint.hue * 180, false);
@@ -185,9 +141,22 @@ export class SkinnedCard extends Container {
     } else {
       this.patternCtrl.view.filters = [];
     }
-    // skinTarget itself stays unfiltered now; per-mesh filters above
-    // handle the tint scoping.
     this.skinTarget.filters = [];
+  }
+
+  private applyFoilTunables(spec: SkinSpec): void {
+    // Finish strength channels into whichever foil track the current
+    // finish uses. Holographic and metals are mutually exclusive at
+    // render time so it's safe to zero the other channel.
+    const metal = spec.finish === "holographic" ? 0 : spec.finishStrength;
+    const holo = spec.finish === "holographic" ? spec.finishStrength : 0;
+    this.foilCtrl.setTunables({
+      metalStrength: metal,
+      holoStrength: holo,
+      coverageBias: spec.coverageBias,
+    });
+    const cell = Math.max(1, spec.cellSize);
+    this.foilCtrl.setPixelGrid(this.baseWidth / cell, this.baseHeight / cell);
   }
 
   private refreshPatternLook(): void {
@@ -195,23 +164,19 @@ export class SkinnedCard extends Container {
     const tileWorldSize = PATTERN_TILE * this.spec.pattern.scale;
     const tilesAcross = this.baseWidth / tileWorldSize;
     const tilesDown = this.baseHeight / tileWorldSize;
-    // Per-finish base depth, scaled by the foil.depth tunable. Matte
-    // gets a hint of relief (0.1) so the card isn't pancake-flat;
-    // metals get medium depth; holographic is the deepest. The user
-    // can shift the whole curve up/down with the tunable.
     const baseDepth = depthForFinish(this.spec.finish);
-    const depth = clamp01(baseDepth * this.tunables.foil.depth);
+    const depth = clamp01(baseDepth * this.spec.depth);
     this.patternCtrl.setLook({
       tileScaleX: tilesAcross,
       tileScaleY: tilesDown,
       tileOffsetX: this.spec.pattern.offsetX,
       tileOffsetY: this.spec.pattern.offsetY,
-      overlayAlpha: this.tunables.pattern.overlayAlpha,
+      overlayAlpha: this.spec.pattern.overlayAlpha,
       bumpScale: 2.0,
       texelSize: 1 / PROC_TILE_PX,
       viewTiltX: this.skew.x,
       viewTiltY: this.skew.y,
-      wear: this.tunables.wear,
+      wear: this.spec.wear,
       depth,
     });
   }
@@ -230,16 +195,10 @@ export class SkinnedCard extends Container {
       tileOffsetY: this.spec.pattern.offsetY,
       viewTiltX: this.skew.x,
       viewTiltY: this.skew.y,
-      wear: this.tunables.wear,
+      wear: this.spec.wear,
     });
   }
 
-  /**
-   * Refreshes shader uniforms that depend on the current tilt (skew). The
-   * tuner calls this on every frame while drag-tilting; without it the
-   * shader's tilt-driven highlights, Fresnel, and rainbow phase don't
-   * track the live skew value.
-   */
   refreshTilt(): void {
     if (!this.spec) return;
     if (this.axes.pattern) this.refreshPatternLook();
@@ -265,7 +224,7 @@ function finishToFloat(finish: Finish): number {
 function depthForFinish(finish: Finish): number {
   switch (finish) {
     case "matte":
-      return 0.12; // hint of relief
+      return 0.12;
     case "silver":
       return 0.62;
     case "gold":
@@ -281,9 +240,6 @@ function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
 }
 
-// CardView exposes a `skinLayer` field; other wrappers may not. When the base
-// is something else (a tester's plain Container, etc.) we fall back to the
-// base itself — the previous behaviour of filtering the whole base.
 function resolveSkinTarget(base: Container): Container {
   const candidate = (base as { skinLayer?: unknown }).skinLayer;
   if (candidate instanceof Container) return candidate;

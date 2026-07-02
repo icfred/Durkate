@@ -1,10 +1,4 @@
-import {
-  CARD_BACKGROUNDS,
-  COLORWAYS,
-  PATTERN_NAMES,
-  type SkinSpec,
-  type Tunables,
-} from "@durak/skins-spike";
+import { CARD_BACKGROUNDS, COLORWAYS, PATTERN_NAMES, type SkinSpec } from "@durak/skins-spike";
 
 // CS:GO-style verbose card name generator. Produces a single readable
 // string ("Factory New • Masterly Crafted Holographic • Huge Truchet •
@@ -36,12 +30,12 @@ export interface CardName {
   grade: Grade;
 }
 
-export function buildCardName(spec: SkinSpec, tunables: Tunables): CardName {
+export function buildCardName(spec: SkinSpec): CardName {
   const components: NameComponent[] = [];
   const phrases: string[] = [];
 
   // ── Float ──────────────────────────────────────────────────────────
-  const wear = tunables.wear;
+  const wear = spec.wear;
   const floatBucket = floatToWord(wear);
   components.push({
     label: "FLOAT",
@@ -58,8 +52,7 @@ export function buildCardName(spec: SkinSpec, tunables: Tunables): CardName {
   let finishStrengthRarity = 0;
   let finishRarity = 0;
   if (finish !== "matte") {
-    const strength =
-      finish === "holographic" ? tunables.foil.holographicStrength : tunables.foil.metalStrength;
+    const strength = spec.finishStrength;
     const strengthBucket = strengthToWord(strength);
     finishStrengthRarity = strengthBucket.rarity;
     components.push({
